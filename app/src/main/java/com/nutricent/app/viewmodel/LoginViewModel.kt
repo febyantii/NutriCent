@@ -1,11 +1,14 @@
+
 package com.nutricent.app.viewmodel
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nutricent.app.data.repositories.AuthRepository
+import com.nutricent.app.data.workers.SyncScheduler
 import com.nutricent.app.util.Validators
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -102,9 +105,10 @@ class LoginViewModel : ViewModel() {
         passwordVisible = !passwordVisible
     }
 
-    // LOGIN / SIGN UP
+    // LOGIN
     fun submit(
         mode: AuthMode,
+        context: Context,
         onSuccess: () -> Unit
     ) {
         if (isLoading) return
@@ -122,12 +126,30 @@ class LoginViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-
                 val cleanEmail = email.trim()
 
+                // LOGIN KE SUPABASE
                 authRepository.login(
                     email = cleanEmail,
                     password = password
+                )
+
+                // AMBIL USER ID DARI SESSION SUPABASE
+                val userId = authRepository.currentUserId()
+                    ?: throw IllegalStateException(
+                        "User ID tidak ditemukan setelah login."
+                    )
+
+                // JADWALKAN SINKRONISASI BERKALA
+                SyncScheduler.schedulePeriodicSync(
+                    context = context.applicationContext,
+                    userId = userId
+                )
+
+                // JALANKAN SINKRONISASI PERTAMA
+                SyncScheduler.scheduleOneTimeSync(
+                    context = context.applicationContext,
+                    userId = userId
                 )
 
                 // RESET VALIDATION STATE
@@ -144,20 +166,16 @@ class LoginViewModel : ViewModel() {
                 onSuccess()
 
             } catch (e: CancellationException) {
-
                 throw e
 
             } catch (e: Exception) {
-
                 authError = mapAuthError(e)
 
             } finally {
-
                 isLoading = false
             }
         }
     }
-
 
     private fun mapAuthError(exception: Exception): String {
 
@@ -171,8 +189,6 @@ class LoginViewModel : ViewModel() {
             .lowercase()
 
         return when {
-
-            // Email tidak terdaftar atau password salah
             "invalid login credentials" in message ||
                     "invalid_credentials" in message ||
                     "user not found" in message ||
@@ -180,25 +196,21 @@ class LoginViewModel : ViewModel() {
 
                 "Email belum terdaftar atau password tidak cocok. Periksa kembali email dan password kamu."
 
-            // Email belum diverifikasi
             "email not confirmed" in message ||
                     "email_not_confirmed" in message ->
 
                 "Email belum diverifikasi. Silakan periksa inbox email kamu."
 
-            // Password bermasalah
             "password" in message &&
                     ("weak" in message || "short" in message) ->
 
                 "Password tidak memenuhi persyaratan keamanan."
 
-            // Terlalu banyak percobaan
             "rate limit" in message ||
                     "too many requests" in message ->
 
                 "Terlalu banyak percobaan login. Silakan coba lagi nanti."
 
-            // Koneksi internet
             "unable to resolve host" in message ||
                     "failed to connect" in message ||
                     "timeout" in message ||
@@ -206,9 +218,7 @@ class LoginViewModel : ViewModel() {
 
                 "Koneksi internet bermasalah. Periksa koneksi kamu."
 
-            // Error lainnya
             else ->
-
                 "Login gagal. Silakan coba kembali."
         }
     }

@@ -51,6 +51,7 @@ import com.nutricent.app.ui.theme.loginSoftGreen
 import com.nutricent.app.viewmodel.AuthMode
 import com.nutricent.app.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun LoginScreen(
@@ -61,6 +62,7 @@ fun LoginScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
 
     // Background dengan bercak pastel dekoratif
@@ -254,8 +256,9 @@ fun LoginScreen(
                         onDone = {
                             focusManager.clearFocus()
                             viewModel.submit(
-                                AuthMode.LOGIN,
-                                onAuthSuccess
+                                mode = AuthMode.LOGIN,
+                                context = context,
+                                onSuccess = onAuthSuccess
                             )
                         }
                     ),
@@ -325,8 +328,9 @@ fun LoginScreen(
                     onClick = {
                         focusManager.clearFocus()
                         viewModel.submit(
-                            AuthMode.LOGIN,
-                            onAuthSuccess
+                            mode = AuthMode.LOGIN,
+                            context = context,
+                            onSuccess = onAuthSuccess
                         )
                     },
                     enabled = !viewModel.isLoading,

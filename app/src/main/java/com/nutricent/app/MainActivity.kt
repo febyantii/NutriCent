@@ -8,9 +8,12 @@ import com.nutricent.app.navigation.AppNavHost
 import com.nutricent.app.ui.theme.NutriCentTheme
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
+
         setContent {
             NutriCentTheme {
                 AppNavHost()

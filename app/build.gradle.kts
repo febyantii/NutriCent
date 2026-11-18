@@ -29,7 +29,6 @@ val supabaseUrl =
 val supabasePublishableKey =
     localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY", "")
 
-
 // =====================================
 // ANDROID CONFIGURATION
 // =====================================
@@ -53,7 +52,6 @@ android {
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
 
-        // SUPABASE BUILD CONFIG
         buildConfigField(
             "String",
             "SUPABASE_URL",
@@ -78,7 +76,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -88,7 +85,6 @@ android {
     }
 }
 
-
 // =====================================
 // ROOM CONFIGURATION
 // =====================================
@@ -96,7 +92,6 @@ android {
 room {
     schemaDirectory("$projectDir/schemas")
 }
-
 
 // =====================================
 // DEPENDENCIES
@@ -106,11 +101,15 @@ dependencies {
 
     // COMPOSE
     implementation(platform(libs.androidx.compose.bom))
+
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+
+    // ANDROID CORE
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
@@ -148,7 +147,11 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    // JAVA DESUGARING
     coreLibraryDesugaring(
         "com.android.tools:desugar_jdk_libs:2.1.5"
     )
+
+    // WORKMANAGER
+    implementation(libs.androidx.work.runtime)
 }

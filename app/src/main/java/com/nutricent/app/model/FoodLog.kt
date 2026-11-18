@@ -10,6 +10,8 @@ enum class MealType(val label: String) {
 }
 
 data class FoodLog(
+    // ID Int tetap dipakai untuk kompatibilitas navigasi/UI yang sudah ada.
+    // Untuk operasi database, gunakan entityId (UUID String).
     val id: Int,
     val name: String,
     val mealType: MealType,
@@ -21,7 +23,8 @@ data class FoodLog(
     val notes: String,
     val date: LocalDate,
     val imageRes: Int,
-    val isHomemade: Boolean
+    val isHomemade: Boolean,
+    val entityId: String? = null
 )
 
 data class UserProfile(

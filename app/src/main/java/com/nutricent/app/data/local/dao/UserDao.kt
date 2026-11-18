@@ -1,3 +1,4 @@
+
 package com.nutricent.app.data.local.dao
 
 import androidx.room.Dao
@@ -5,14 +6,13 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
-
 import com.nutricent.app.data.local.entities.UserEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
 
-    // GET USER
+    // GET USER PROFILE
     @Query("""
         SELECT * FROM users
         WHERE id = :userId
@@ -21,7 +21,6 @@ interface UserDao {
     fun getUser(
         userId: String
     ): Flow<UserEntity?>
-
 
     // GET USER ONCE
     @Query("""
@@ -33,13 +32,11 @@ interface UserDao {
         userId: String
     ): UserEntity?
 
-
     // INSERT USER
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertUser(
         user: UserEntity
     )
-
 
     // UPDATE USER
     @Update
@@ -47,14 +44,12 @@ interface UserDao {
         user: UserEntity
     )
 
-
-    // GET PENDING USERS
+    // GET PENDING SYNC
     @Query("""
         SELECT * FROM users
-        WHERE syncStatus != 'SYNCED'
+        WHERE syncStatus IN ('PENDING', 'FAILED')
     """)
     suspend fun getPendingSync(): List<UserEntity>
-
 
     // MARK AS SYNCED
     @Query("""
@@ -67,4 +62,17 @@ interface UserDao {
         userId: String,
         updatedAt: Long
     )
+
+    // MARK AS FAILED
+    @Query("""
+        UPDATE users
+        SET syncStatus = 'FAILED'
+        WHERE id = :userId
+    """)
+    suspend fun markAsFailed(
+        userId: String
+    )
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUserIfNotExists(user: UserEntity)
 }

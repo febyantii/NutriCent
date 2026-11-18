@@ -1,8 +1,10 @@
 
 package com.nutricent.app.data.repositories
 
+import android.content.Context
 import com.nutricent.app.data.model.SignUpProfile
 import com.nutricent.app.data.remote.SupabaseClientProvider
+import com.nutricent.app.data.workers.SyncScheduler
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import kotlinx.serialization.json.JsonPrimitive
@@ -39,42 +41,22 @@ class AuthRepository {
         profile: SignUpProfile
     ): SignUpResult {
 
-        // Buat akun baru dengan metadata profil lengkap.
         supabase.auth.signUpWith(Email) {
-
             this.email = email.trim()
             this.password = password
 
             data = buildJsonObject {
-
                 put("full_name", JsonPrimitive(profile.fullName))
-
                 put("height", JsonPrimitive(profile.height))
-
-                put(
-                    "current_weight",
-                    JsonPrimitive(profile.currentWeight)
-                )
-
-                put(
-                    "target_weight",
-                    JsonPrimitive(profile.targetWeight)
-                )
-
+                put("current_weight", JsonPrimitive(profile.currentWeight))
+                put("target_weight", JsonPrimitive(profile.targetWeight))
                 put("age", JsonPrimitive(profile.age))
-
                 put("sex", JsonPrimitive(profile.sex))
-
-                put(
-                    "activity_level",
-                    JsonPrimitive(profile.activityLevel)
-                )
-
+                put("activity_level", JsonPrimitive(profile.activityLevel))
                 put(
                     "daily_calorie_target",
                     JsonPrimitive(profile.dailyCalorieTarget)
                 )
-
                 put(
                     "monthly_budget",
                     JsonPrimitive(profile.monthlyBudget)
@@ -82,19 +64,28 @@ class AuthRepository {
             }
         }
 
-        return if (
-            supabase.auth.currentSessionOrNull() != null
-        ) {
+        return if (supabase.auth.currentSessionOrNull() != null) {
             SignUpResult.SignedIn
         } else {
             SignUpResult.VerificationRequired
         }
     }
 
-    suspend fun logout() {
+    // LOGOUT
+    suspend fun logout(context: Context) {
+        val userId = currentUserId()
+
+        if (userId != null) {
+            SyncScheduler.cancelSync(
+                context = context.applicationContext,
+                userId = userId
+            )
+        }
+
         supabase.auth.signOut()
     }
 
+    // AMBIL ID USER YANG SEDANG LOGIN
     fun currentUserId(): String? {
         return supabase.auth.currentSessionOrNull()
             ?.user?.id

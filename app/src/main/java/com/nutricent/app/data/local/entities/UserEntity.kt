@@ -1,3 +1,4 @@
+
 package com.nutricent.app.data.local.entities
 
 import androidx.room.Entity
@@ -26,6 +27,5 @@ data class UserEntity(
     val createdAt: Long,
     val updatedAt: Long,
 
-    // Khusus untuk kebutuhan sinkronisasi Room
     val syncStatus: String = "SYNCED"
 )

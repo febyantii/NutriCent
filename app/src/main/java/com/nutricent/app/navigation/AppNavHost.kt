@@ -14,10 +14,9 @@ import com.nutricent.app.ui.screens.detail.DetailScreen
 import com.nutricent.app.ui.screens.home.HomeScreen
 import com.nutricent.app.ui.screens.journal.JournalScreen
 import com.nutricent.app.ui.screens.login.LoginScreen
+import com.nutricent.app.ui.screens.register.RegisterScreen
 import com.nutricent.app.ui.screens.scanner.ScannerScreen
 import com.nutricent.app.viewmodel.FoodLogViewModel
-import androidx.navigation.navArgument
-import com.nutricent.app.ui.screens.register.RegisterScreen
 
 /** Pindah antar tab utama (Home/Jurnal) tanpa menumpuk back stack. */
 fun NavController.navigateTopLevel(route: String) {
@@ -30,30 +29,25 @@ fun NavController.navigateTopLevel(route: String) {
 @Composable
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
 
-    // Shared ViewModel: dibuat SEKALI di sini (scope Activity), dioper ke semua screen.
+    // Shared ViewModel untuk Home, Journal, dan Detail.
+    // AndroidViewModel memakai Application sehingga Repository bisa disediakan
+    // melalui DatabaseModule tanpa membuat instance database dari Composable.
     val foodLogViewModel: FoodLogViewModel = viewModel()
 
     NavHost(navController = navController, startDestination = Screen.Login.route) {
 
         composable(Screen.Login.route) {
-
             LoginScreen(
-
                 onNavigateToRegister = { email ->
-
-                    navController.navigate(
-                        Screen.Register.createRoute(email)
-                    )
+                    navController.navigate(Screen.Register.createRoute(email))
                 },
-
                 onAuthSuccess = {
+                    foodLogViewModel.onUserAuthenticated()
 
                     navController.navigate(Screen.Home.route) {
-
                         popUpTo(Screen.Login.route) {
                             inclusive = true
                         }
-
                         launchSingleTop = true
                     }
                 }
@@ -75,21 +69,17 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 .orEmpty()
 
             RegisterScreen(
-
                 initialEmail = initialEmail,
-
                 onBack = {
                     navController.popBackStack()
                 },
-
                 onRegistrationSuccess = {
+                    foodLogViewModel.onUserAuthenticated()
 
                     navController.navigate(Screen.Home.route) {
-
                         popUpTo(Screen.Login.route) {
                             inclusive = true
                         }
-
                         launchSingleTop = true
                     }
                 }
@@ -99,8 +89,12 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         composable(Screen.Home.route) {
             HomeScreen(
                 foodLogViewModel = foodLogViewModel,
-                onNavigateToJournal = { navController.navigateTopLevel(Screen.Journal.route) },
-                onNavigateToScanner = { navController.navigate(Screen.Scanner.route) },
+                onNavigateToJournal = {
+                    navController.navigateTopLevel(Screen.Journal.route)
+                },
+                onNavigateToScanner = {
+                    navController.navigate(Screen.Scanner.route)
+                },
                 onNavigateToDetail = { foodId ->
                     navController.navigate(Screen.Detail.createRoute(foodId))
                 }
@@ -110,8 +104,12 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         composable(Screen.Journal.route) {
             JournalScreen(
                 foodLogViewModel = foodLogViewModel,
-                onNavigateToHome = { navController.navigateTopLevel(Screen.Home.route) },
-                onNavigateToScanner = { navController.navigate(Screen.Scanner.route) },
+                onNavigateToHome = {
+                    navController.navigateTopLevel(Screen.Home.route)
+                },
+                onNavigateToScanner = {
+                    navController.navigate(Screen.Scanner.route)
+                },
                 onNavigateToDetail = { foodId ->
                     navController.navigate(Screen.Detail.createRoute(foodId))
                 }
@@ -120,12 +118,16 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
 
         composable(Screen.Scanner.route) {
             ScannerScreen(
-                onBack = { navController.popBackStack() },
+                onBack = {
+                    navController.popBackStack()
+                },
                 onScanFinished = {
-                    navController.navigate(Screen.Detail.createRoute(DummyData.SCANNED_FOOD_ID)) {
-                        // Scanner dibuang dari back stack: setelah Save di Detail
-                        // pengguna kembali ke layar asal (Home/Jurnal), bukan ke Scanner.
-                        popUpTo(Screen.Scanner.route) { inclusive = true }
+                    navController.navigate(
+                        Screen.Detail.createRoute(DummyData.SCANNED_FOOD_ID)
+                    ) {
+                        popUpTo(Screen.Scanner.route) {
+                            inclusive = true
+                        }
                     }
                 }
             )
@@ -134,14 +136,21 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         composable(
             route = Screen.Detail.route,
             arguments = listOf(
-                navArgument(Screen.Detail.ARG_FOOD_ID) { type = NavType.IntType }
+                navArgument(Screen.Detail.ARG_FOOD_ID) {
+                    type = NavType.IntType
+                }
             )
         ) { backStackEntry ->
-            val foodId = backStackEntry.arguments?.getInt(Screen.Detail.ARG_FOOD_ID) ?: -1
+
+            val foodId = backStackEntry.arguments
+                ?.getInt(Screen.Detail.ARG_FOOD_ID) ?: -1
+
             DetailScreen(
                 foodId = foodId,
                 foodLogViewModel = foodLogViewModel,
-                onBack = { navController.popBackStack() }
+                onBack = {
+                    navController.popBackStack()
+                }
             )
         }
     }
