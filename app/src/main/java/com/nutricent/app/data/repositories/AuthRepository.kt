@@ -1,0 +1,102 @@
+
+package com.nutricent.app.data.repositories
+
+import com.nutricent.app.data.model.SignUpProfile
+import com.nutricent.app.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.builtin.Email
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+sealed interface SignUpResult {
+    data object SignedIn : SignUpResult
+    data object VerificationRequired : SignUpResult
+}
+
+class AuthRepository {
+
+    private val supabase = SupabaseClientProvider.client
+
+    suspend fun login(
+        email: String,
+        password: String
+    ) {
+        supabase.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+
+        check(supabase.auth.currentSessionOrNull() != null) {
+            "Login belum menghasilkan session."
+        }
+    }
+
+    // SIGN UP DENGAN DATA PROFIL LENGKAP
+    suspend fun signUp(
+        email: String,
+        password: String,
+        profile: SignUpProfile
+    ): SignUpResult {
+
+        // Buat akun baru dengan metadata profil lengkap.
+        supabase.auth.signUpWith(Email) {
+
+            this.email = email.trim()
+            this.password = password
+
+            data = buildJsonObject {
+
+                put("full_name", JsonPrimitive(profile.fullName))
+
+                put("height", JsonPrimitive(profile.height))
+
+                put(
+                    "current_weight",
+                    JsonPrimitive(profile.currentWeight)
+                )
+
+                put(
+                    "target_weight",
+                    JsonPrimitive(profile.targetWeight)
+                )
+
+                put("age", JsonPrimitive(profile.age))
+
+                put("sex", JsonPrimitive(profile.sex))
+
+                put(
+                    "activity_level",
+                    JsonPrimitive(profile.activityLevel)
+                )
+
+                put(
+                    "daily_calorie_target",
+                    JsonPrimitive(profile.dailyCalorieTarget)
+                )
+
+                put(
+                    "monthly_budget",
+                    JsonPrimitive(profile.monthlyBudget)
+                )
+            }
+        }
+
+        return if (
+            supabase.auth.currentSessionOrNull() != null
+        ) {
+            SignUpResult.SignedIn
+        } else {
+            SignUpResult.VerificationRequired
+        }
+    }
+
+    suspend fun logout() {
+        supabase.auth.signOut()
+    }
+
+    fun currentUserId(): String? {
+        return supabase.auth.currentSessionOrNull()
+            ?.user?.id
+    }
+}

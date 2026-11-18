@@ -1,0 +1,70 @@
+package com.nutricent.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+
+import com.nutricent.app.data.local.entities.UserEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface UserDao {
+
+    // GET USER
+    @Query("""
+        SELECT * FROM users
+        WHERE id = :userId
+        LIMIT 1
+    """)
+    fun getUser(
+        userId: String
+    ): Flow<UserEntity?>
+
+
+    // GET USER ONCE
+    @Query("""
+        SELECT * FROM users
+        WHERE id = :userId
+        LIMIT 1
+    """)
+    suspend fun getUserOnce(
+        userId: String
+    ): UserEntity?
+
+
+    // INSERT USER
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUser(
+        user: UserEntity
+    )
+
+
+    // UPDATE USER
+    @Update
+    suspend fun updateUser(
+        user: UserEntity
+    )
+
+
+    // GET PENDING USERS
+    @Query("""
+        SELECT * FROM users
+        WHERE syncStatus != 'SYNCED'
+    """)
+    suspend fun getPendingSync(): List<UserEntity>
+
+
+    // MARK AS SYNCED
+    @Query("""
+        UPDATE users
+        SET syncStatus = 'SYNCED'
+        WHERE id = :userId
+        AND updatedAt = :updatedAt
+    """)
+    suspend fun markAsSynced(
+        userId: String,
+        updatedAt: Long
+    )
+}

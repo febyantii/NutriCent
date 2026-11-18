@@ -1,1 +1,11 @@
-/build
+# Local configuration
+local.properties
+
+# Android Studio
+.idea/
+*.iml
+
+# Build output
+.gradle/
+build/
+**/build/

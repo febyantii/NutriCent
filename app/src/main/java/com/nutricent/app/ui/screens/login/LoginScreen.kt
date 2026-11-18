@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun LoginScreen(
     onAuthSuccess: () -> Unit,
+    onNavigateToRegister: (String) -> Unit,
     viewModel: LoginViewModel = viewModel()
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -304,6 +305,19 @@ fun LoginScreen(
                     )
                 }
 
+                // ---------- INFO SIGN UP ----------
+                viewModel.authMessage?.let { message ->
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.primary,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // ---------- LOGIN ----------
@@ -348,9 +362,8 @@ fun LoginScreen(
                 OutlinedButton(
                     onClick = {
                         focusManager.clearFocus()
-                        viewModel.submit(
-                            AuthMode.SIGN_UP,
-                            onAuthSuccess
+                        onNavigateToRegister(
+                            viewModel.email.trim()
                         )
                     },
                     enabled = !viewModel.isLoading,
@@ -367,21 +380,10 @@ fun LoginScreen(
                         colors.loginBorder
                     )
                 ) {
-                    if (
-                        viewModel.isLoading &&
-                        viewModel.activeMode == AuthMode.SIGN_UP
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = colors.loginGreen
-                        )
-                    } else {
-                        Text(
-                            "Sign Up",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
+                    Text(
+                        "Sign Up",
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -457,7 +459,8 @@ fun LoginScreen(
 fun LoginScreenPreview() {
     NutriCentTheme {
         LoginScreen(
-            onAuthSuccess = {}
+            onAuthSuccess = {},
+            onNavigateToRegister = {}
         )
     }
 }

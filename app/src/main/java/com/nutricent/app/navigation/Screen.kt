@@ -1,14 +1,30 @@
 package com.nutricent.app.navigation
 
-/** Semua route aplikasi ada di sini. Jangan tulis string route manual di screen. */
+import android.net.Uri
+
 sealed class Screen(val route: String) {
+
     data object Login : Screen("login")
+
+    data object Register : Screen("register?email={email}") {
+
+        const val ARG_EMAIL = "email"
+
+        fun createRoute(email: String = ""): String {
+            return "register?email=${Uri.encode(email)}"
+        }
+    }
+
     data object Home : Screen("home")
+
     data object Journal : Screen("journal")
+
     data object Scanner : Screen("scanner")
 
     data object Detail : Screen("detail/{foodId}") {
+
         const val ARG_FOOD_ID = "foodId"
+
         fun createRoute(foodId: Int) = "detail/$foodId"
     }
 }

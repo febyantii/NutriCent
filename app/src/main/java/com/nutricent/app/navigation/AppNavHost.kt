@@ -16,6 +16,8 @@ import com.nutricent.app.ui.screens.journal.JournalScreen
 import com.nutricent.app.ui.screens.login.LoginScreen
 import com.nutricent.app.ui.screens.scanner.ScannerScreen
 import com.nutricent.app.viewmodel.FoodLogViewModel
+import androidx.navigation.navArgument
+import com.nutricent.app.ui.screens.register.RegisterScreen
 
 /** Pindah antar tab utama (Home/Jurnal) tanpa menumpuk back stack. */
 fun NavController.navigateTopLevel(route: String) {
@@ -34,11 +36,61 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
     NavHost(navController = navController, startDestination = Screen.Login.route) {
 
         composable(Screen.Login.route) {
+
             LoginScreen(
+
+                onNavigateToRegister = { email ->
+
+                    navController.navigate(
+                        Screen.Register.createRoute(email)
+                    )
+                },
+
                 onAuthSuccess = {
+
                     navController.navigate(Screen.Home.route) {
-                        // Hapus login dari back stack: tombol back tidak kembali ke login
-                        popUpTo(Screen.Login.route) { inclusive = true }
+
+                        popUpTo(Screen.Login.route) {
+                            inclusive = true
+                        }
+
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Screen.Register.route,
+            arguments = listOf(
+                navArgument(Screen.Register.ARG_EMAIL) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                }
+            )
+        ) { backStackEntry ->
+
+            val initialEmail = backStackEntry.arguments
+                ?.getString(Screen.Register.ARG_EMAIL)
+                .orEmpty()
+
+            RegisterScreen(
+
+                initialEmail = initialEmail,
+
+                onBack = {
+                    navController.popBackStack()
+                },
+
+                onRegistrationSuccess = {
+
+                    navController.navigate(Screen.Home.route) {
+
+                        popUpTo(Screen.Login.route) {
+                            inclusive = true
+                        }
+
+                        launchSingleTop = true
                     }
                 }
             )

@@ -5,112 +5,211 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nutricent.app.data.DummyData
-import com.nutricent.app.model.DummyAccount
+import com.nutricent.app.data.repositories.AuthRepository
 import com.nutricent.app.util.Validators
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-enum class AuthMode { LOGIN, SIGN_UP }
+enum class AuthMode {
+    LOGIN
+}
 
 class LoginViewModel : ViewModel() {
 
-    // ---------- Input state ----------
+    private val authRepository = AuthRepository()
+
+    // INPUT STATE
     var email by mutableStateOf("")
         private set
+
     var password by mutableStateOf("")
         private set
+
     var passwordVisible by mutableStateOf(false)
         private set
 
-    // ---------- Touched state (error muncul setelah field disentuh / submit) ----------
+    // VALIDATION STATE
     var emailTouched by mutableStateOf(false)
         private set
+
     var passwordTouched by mutableStateOf(false)
         private set
+
     private var emailWasFocused = false
     private var passwordWasFocused = false
 
-    // ---------- Loading & hasil auth ----------
+    // AUTH STATE
     var isLoading by mutableStateOf(false)
         private set
+
     var activeMode by mutableStateOf(AuthMode.LOGIN)
         private set
+
     var authError by mutableStateOf<String?>(null)
         private set
 
-    // ---------- Validasi (dihitung dari state, otomatis ikut recompose) ----------
+    var authMessage by mutableStateOf<String?>(null)
+        private set
+
+    // VALIDATION
     val emailError: String?
-        get() = if (emailTouched) Validators.validateEmail(email) else null
+        get() = if (emailTouched) {
+            Validators.validateEmail(email)
+        } else null
+
     val passwordError: String?
-        get() = if (passwordTouched) Validators.validatePassword(password) else null
+        get() = if (passwordTouched) {
+            Validators.validatePassword(password)
+        } else null
 
     val isFormValid: Boolean
-        get() = Validators.validateEmail(email) == null &&
-                Validators.validatePassword(password) == null
+        get() =
+            Validators.validateEmail(email) == null &&
+                    Validators.validatePassword(password) == null
 
-    // ---------- Events ----------
+    // INPUT EVENTS
     fun onEmailChange(value: String) {
         email = value
         emailTouched = true
         authError = null
+        authMessage = null
     }
 
     fun onPasswordChange(value: String) {
         password = value
         passwordTouched = true
         authError = null
+        authMessage = null
     }
 
     fun onEmailFocusChange(focused: Boolean) {
-        if (focused) emailWasFocused = true
-        else if (emailWasFocused) emailTouched = true
+        if (focused) {
+            emailWasFocused = true
+        } else if (emailWasFocused) {
+            emailTouched = true
+        }
     }
 
     fun onPasswordFocusChange(focused: Boolean) {
-        if (focused) passwordWasFocused = true
-        else if (passwordWasFocused) passwordTouched = true
+        if (focused) {
+            passwordWasFocused = true
+        } else if (passwordWasFocused) {
+            passwordTouched = true
+        }
     }
 
-    fun togglePasswordVisible() { passwordVisible = !passwordVisible }
+    fun togglePasswordVisible() {
+        passwordVisible = !passwordVisible
+    }
 
-    /** Dipanggil tombol Log In / Sign Up. Diblok kalau form belum valid. */
-    fun submit(mode: AuthMode, onSuccess: () -> Unit) {
+    // LOGIN / SIGN UP
+    fun submit(
+        mode: AuthMode,
+        onSuccess: () -> Unit
+    ) {
         if (isLoading) return
+
         emailTouched = true
         passwordTouched = true
+
         authError = null
-        if (!isFormValid) return   // submit diblok, error tampil di field
+        authMessage = null
+
+        if (!isFormValid) return
+
+        activeMode = mode
+        isLoading = true
 
         viewModelScope.launch {
-            activeMode = mode
-            isLoading = true
-            delay(1000) // simulasi proses jaringan
+            try {
 
-            val cleanEmail = email.trim()
-            val accounts = DummyData.accounts
-            val exists = accounts.any { it.email.equals(cleanEmail, ignoreCase = true) }
+                val cleanEmail = email.trim()
 
-            val success = when (mode) {
-                AuthMode.LOGIN -> {
-                    val ok = accounts.any {
-                        it.email.equals(cleanEmail, ignoreCase = true) && it.password == password
-                    }
-                    if (!ok) authError = "Email atau password salah"
-                    ok
-                }
-                AuthMode.SIGN_UP -> {
-                    if (exists) {
-                        authError = "Email sudah terdaftar"
-                        false
-                    } else {
-                        accounts.add(DummyAccount(cleanEmail, password))
-                        true
-                    }
-                }
+                authRepository.login(
+                    email = cleanEmail,
+                    password = password
+                )
+
+                // RESET VALIDATION STATE
+                password = ""
+                passwordTouched = false
+                emailTouched = false
+
+                passwordWasFocused = false
+                emailWasFocused = false
+
+                authError = null
+                authMessage = null
+
+                onSuccess()
+
+            } catch (e: CancellationException) {
+
+                throw e
+
+            } catch (e: Exception) {
+
+                authError = mapAuthError(e)
+
+            } finally {
+
+                isLoading = false
             }
-            isLoading = false
-            if (success) onSuccess()
+        }
+    }
+
+
+    private fun mapAuthError(exception: Exception): String {
+
+        val message = generateSequence(exception as Throwable?) {
+            it.cause
+        }
+            .take(5)
+            .joinToString(" ") {
+                "${it::class.simpleName}: ${it.message.orEmpty()}"
+            }
+            .lowercase()
+
+        return when {
+
+            // Email tidak terdaftar atau password salah
+            "invalid login credentials" in message ||
+                    "invalid_credentials" in message ||
+                    "user not found" in message ||
+                    "email not found" in message ->
+
+                "Email belum terdaftar atau password tidak cocok. Periksa kembali email dan password kamu."
+
+            // Email belum diverifikasi
+            "email not confirmed" in message ||
+                    "email_not_confirmed" in message ->
+
+                "Email belum diverifikasi. Silakan periksa inbox email kamu."
+
+            // Password bermasalah
+            "password" in message &&
+                    ("weak" in message || "short" in message) ->
+
+                "Password tidak memenuhi persyaratan keamanan."
+
+            // Terlalu banyak percobaan
+            "rate limit" in message ||
+                    "too many requests" in message ->
+
+                "Terlalu banyak percobaan login. Silakan coba lagi nanti."
+
+            // Koneksi internet
+            "unable to resolve host" in message ||
+                    "failed to connect" in message ||
+                    "timeout" in message ||
+                    "network" in message ->
+
+                "Koneksi internet bermasalah. Periksa koneksi kamu."
+
+            // Error lainnya
+            else ->
+
+                "Login gagal. Silakan coba kembali."
         }
     }
 }
