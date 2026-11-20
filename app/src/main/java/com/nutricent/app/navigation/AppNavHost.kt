@@ -17,6 +17,7 @@ import com.nutricent.app.ui.screens.login.LoginScreen
 import com.nutricent.app.ui.screens.register.RegisterScreen
 import com.nutricent.app.ui.screens.scanner.ScannerScreen
 import com.nutricent.app.viewmodel.FoodLogViewModel
+import com.nutricent.app.viewmodel.HomeViewModel
 
 /** Pindah antar tab utama (Home/Jurnal) tanpa menumpuk back stack. */
 fun NavController.navigateTopLevel(route: String) {
@@ -87,16 +88,14 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         }
 
         composable(Screen.Home.route) {
+            val homeViewModel: HomeViewModel = viewModel()
             HomeScreen(
-                foodLogViewModel = foodLogViewModel,
+                homeViewModel = homeViewModel,
                 onNavigateToJournal = {
                     navController.navigateTopLevel(Screen.Journal.route)
                 },
                 onNavigateToScanner = {
                     navController.navigate(Screen.Scanner.route)
-                },
-                onNavigateToDetail = { foodId ->
-                    navController.navigate(Screen.Detail.createRoute(foodId))
                 }
             )
         }
