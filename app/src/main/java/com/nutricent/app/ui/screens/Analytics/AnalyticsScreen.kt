@@ -1,7 +1,5 @@
 package com.nutricent.app.ui.screens.Analystics
 
-package com.nutricent.app.ui.screens.analytics
-
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

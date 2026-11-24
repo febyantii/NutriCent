@@ -1,11 +1,14 @@
 package com.nutricent.app.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nutricent.app.data.di.DatabaseModule
 import com.nutricent.app.data.local.entities.FoodLogEntity
 import com.nutricent.app.data.local.entities.UserEntity
 import com.nutricent.app.data.mappers.toStartOfDayMillis
+import com.nutricent.app.data.repositories.AuthRepository
 import com.nutricent.app.data.repositories.FoodRepository
 import com.nutricent.app.data.repositories.UserRepository
 import com.nutricent.app.model.MealType
@@ -104,11 +107,11 @@ private data class AnalyticsChartData(
  * Saat filter periode diganti, flow lama dibatalkan (flatMapLatest) dan state di-reset
  * ke loading, jadi data periode sebelumnya tidak tertinggal di layar.
  */
-class AnalyticsViewModel(
-    private val foodRepository: FoodRepository,
-    private val userRepository: UserRepository,
-    private val userId: String?
-) : ViewModel() {
+class AnalyticsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val foodRepository = DatabaseModule.provideFoodRepository(application)
+    private val userRepository = DatabaseModule.provideUserRepository(application)
+    private val userId = AuthRepository().currentUserId()
 
     private val selectedPeriod = MutableStateFlow(AnalyticsPeriod.WEEKLY)
 
