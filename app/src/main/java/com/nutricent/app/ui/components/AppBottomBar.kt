@@ -52,6 +52,8 @@ fun AppBottomBar(
     onJournalClick: () -> Unit,
     onScanClick: () -> Unit,
     onComingSoon: () -> Unit,
+    // Default keeps existing call sites (for example JournalScreen) compatible.
+    onProfileClick: () -> Unit = onComingSoon,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -130,7 +132,7 @@ fun AppBottomBar(
                     icon = Icons.Filled.Person,
                     label = "Profil",
                     selected = selected == BottomTab.PROFILE,
-                    onClick = onComingSoon,
+                    onClick = onProfileClick,
                     modifier = Modifier.weight(1f)
                 )
             }

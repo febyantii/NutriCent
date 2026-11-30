@@ -140,7 +140,8 @@ fun HomeScreen(
     foodLogViewModel: FoodLogViewModel,
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
-    onNavigateToDetail: (Int) -> Unit
+    onNavigateToDetail: (Int) -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -191,7 +192,8 @@ fun HomeScreen(
                 onHomeClick = {},
                 onJournalClick = onNavigateToJournal,
                 onScanClick = onNavigateToScanner,
-                onComingSoon = comingSoon
+                onComingSoon = comingSoon,
+                onProfileClick = onNavigateToProfile
             )
         }
     ) { padding ->

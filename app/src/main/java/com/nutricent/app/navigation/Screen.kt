@@ -7,7 +7,6 @@ sealed class Screen(val route: String) {
     data object Login : Screen("login")
 
     data object Register : Screen("register?email={email}") {
-
         const val ARG_EMAIL = "email"
 
         fun createRoute(email: String = ""): String {
@@ -19,10 +18,13 @@ sealed class Screen(val route: String) {
 
     data object Journal : Screen("journal")
 
+    data object Profile : Screen("profile")
+
+    data object WeightHistory : Screen("weight-history")
+
     data object Scanner : Screen("scanner")
 
     data object Detail : Screen("detail/{foodId}") {
-
         const val ARG_FOOD_ID = "foodId"
 
         fun createRoute(foodId: Int) = "detail/$foodId"
