@@ -110,17 +110,28 @@ import kotlin.math.abs
 fun HomeScreen(
     homeViewModel: HomeViewModel,
     onNavigateToJournal: () -> Unit,
-    onNavigateToScanner: () -> Unit
+    onNavigateToScanner: () -> Unit,
+    onNavigateToDetail: (Int) -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     val state by homeViewModel.uiState.collectAsState()
-    HomeScreenContent(state, onNavigateToJournal, onNavigateToScanner)
+
+    HomeScreenContent(
+        state = state,
+        onNavigateToJournal = onNavigateToJournal,
+        onNavigateToScanner = onNavigateToScanner,
+        onNavigateToDetail = onNavigateToDetail,
+        onNavigateToProfile = onNavigateToProfile
+    )
 }
 
 @Composable
 private fun HomeScreenContent(
     state: HomeUiState,
     onNavigateToJournal: () -> Unit,
-    onNavigateToScanner: () -> Unit
+    onNavigateToScanner: () -> Unit,
+    onNavigateToDetail: (Int) -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -137,7 +148,8 @@ private fun HomeScreenContent(
                 onHomeClick = {},
                 onJournalClick = onNavigateToJournal,
                 onScanClick = onNavigateToScanner,
-                onComingSoon = comingSoon
+                onComingSoon = comingSoon,
+                onProfileClick = onNavigateToProfile
             )
         }
     ) { padding ->

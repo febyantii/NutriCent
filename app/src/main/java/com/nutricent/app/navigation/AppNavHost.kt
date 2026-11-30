@@ -14,12 +14,16 @@ import com.nutricent.app.ui.screens.detail.DetailScreen
 import com.nutricent.app.ui.screens.home.HomeScreen
 import com.nutricent.app.ui.screens.journal.JournalScreen
 import com.nutricent.app.ui.screens.login.LoginScreen
+import com.nutricent.app.ui.screens.profile.ProfileScreen
 import com.nutricent.app.ui.screens.register.RegisterScreen
 import com.nutricent.app.ui.screens.scanner.ScannerScreen
+import com.nutricent.app.ui.screens.weight.WeightHistoryScreen
 import com.nutricent.app.viewmodel.FoodLogViewModel
 import com.nutricent.app.viewmodel.HomeViewModel
+import com.nutricent.app.viewmodel.ProfileViewModel
+import com.nutricent.app.viewmodel.WeightHistoryViewModel
 
-/** Pindah antar tab utama (Home/Jurnal) tanpa menumpuk back stack. */
+/** Pindah antar tab utama tanpa menumpuk back stack. */
 fun NavController.navigateTopLevel(route: String) {
     navigate(route) {
         popUpTo(Screen.Home.route)
@@ -31,9 +35,13 @@ fun NavController.navigateTopLevel(route: String) {
 fun AppNavHost(navController: NavHostController = rememberNavController()) {
 
     // Shared ViewModel untuk Home, Journal, dan Detail.
-    // AndroidViewModel memakai Application sehingga Repository bisa disediakan
-    // melalui DatabaseModule tanpa membuat instance database dari Composable.
     val foodLogViewModel: FoodLogViewModel = viewModel()
+
+    // ViewModel khusus halaman Profile.
+    val profileViewModel: ProfileViewModel = viewModel()
+
+    // ViewModel khusus riwayat berat badan.
+    val weightHistoryViewModel: WeightHistoryViewModel = viewModel()
 
     NavHost(navController = navController, startDestination = Screen.Login.route) {
 
@@ -64,7 +72,6 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 }
             )
         ) { backStackEntry ->
-
             val initialEmail = backStackEntry.arguments
                 ?.getString(Screen.Register.ARG_EMAIL)
                 .orEmpty()
@@ -96,6 +103,12 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 },
                 onNavigateToScanner = {
                     navController.navigate(Screen.Scanner.route)
+                },
+                onNavigateToDetail = { foodId ->
+                    navController.navigate(Screen.Detail.createRoute(foodId))
+                },
+                onNavigateToProfile = {
+                    navController.navigateTopLevel(Screen.Profile.route)
                 }
             )
         }
@@ -111,6 +124,45 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 },
                 onNavigateToDetail = { foodId ->
                     navController.navigate(Screen.Detail.createRoute(foodId))
+                },
+                onNavigateToProfile = {
+                    navController.navigateTopLevel(Screen.Profile.route)
+                }
+            )
+        }
+
+        // Halaman Profile. ProfileViewModel mengambil userId dari sesi Auth aktif.
+        composable(Screen.Profile.route) {
+            ProfileScreen(
+                profileViewModel = profileViewModel,
+                onNavigateToHome = {
+                    navController.navigateTopLevel(Screen.Home.route)
+                },
+                onNavigateToJournal = {
+                    navController.navigateTopLevel(Screen.Journal.route)
+                },
+                onNavigateToScanner = {
+                    navController.navigate(Screen.Scanner.route)
+                },
+                onNavigateToWeightHistory = {
+                    navController.navigate(Screen.WeightHistory.route)
+                },
+                onLogoutSuccess = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Home.route) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(Screen.WeightHistory.route) {
+            WeightHistoryScreen(
+                weightHistoryViewModel = weightHistoryViewModel,
+                onBack = {
+                    navController.popBackStack()
                 }
             )
         }
@@ -140,7 +192,6 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
                 }
             )
         ) { backStackEntry ->
-
             val foodId = backStackEntry.arguments
                 ?.getInt(Screen.Detail.ARG_FOOD_ID) ?: -1
 

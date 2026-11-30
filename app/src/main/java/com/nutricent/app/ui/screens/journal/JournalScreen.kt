@@ -1,3 +1,4 @@
+
 package com.nutricent.app.ui.screens.journal
 
 import androidx.compose.foundation.BorderStroke
@@ -77,7 +78,8 @@ fun JournalScreen(
     foodLogViewModel: FoodLogViewModel,
     onNavigateToHome: () -> Unit,
     onNavigateToScanner: () -> Unit,
-    onNavigateToDetail: (Int) -> Unit
+    onNavigateToDetail: (Int) -> Unit,
+    onNavigateToProfile: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -100,6 +102,7 @@ fun JournalScreen(
                 onHomeClick = onNavigateToHome,
                 onJournalClick = {},
                 onScanClick = onNavigateToScanner,
+                onProfileClick = onNavigateToProfile,
                 onComingSoon = {
                     scope.launch {
                         snackbarHostState.showSnackbar("Segera hadir")
@@ -950,3 +953,4 @@ private fun JournalScreenPreview() {
         )
     }
 }
+
