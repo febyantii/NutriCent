@@ -19,6 +19,7 @@ import com.nutricent.app.ui.screens.register.RegisterScreen
 import com.nutricent.app.ui.screens.scanner.ScannerScreen
 import com.nutricent.app.ui.screens.weight.WeightHistoryScreen
 import com.nutricent.app.viewmodel.FoodLogViewModel
+import com.nutricent.app.viewmodel.HomeViewModel
 import com.nutricent.app.viewmodel.ProfileViewModel
 import com.nutricent.app.viewmodel.WeightHistoryViewModel
 
@@ -94,8 +95,9 @@ fun AppNavHost(navController: NavHostController = rememberNavController()) {
         }
 
         composable(Screen.Home.route) {
+            val homeViewModel: HomeViewModel = viewModel()
             HomeScreen(
-                foodLogViewModel = foodLogViewModel,
+                homeViewModel = homeViewModel,
                 onNavigateToJournal = {
                     navController.navigateTopLevel(Screen.Journal.route)
                 },

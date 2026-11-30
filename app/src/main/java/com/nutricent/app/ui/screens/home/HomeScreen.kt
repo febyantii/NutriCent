@@ -1,12 +1,25 @@
 package com.nutricent.app.ui.screens.home
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -19,8 +32,24 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -34,18 +63,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nutricent.app.R
-import com.nutricent.app.data.DummyData
-import com.nutricent.app.model.FoodLog
 import com.nutricent.app.model.MealType
 import com.nutricent.app.ui.components.AppBottomBar
 import com.nutricent.app.ui.components.BottomTab
-import com.nutricent.app.ui.components.ThemeSettingsMenu
+import com.nutricent.app.ui.theme.NutriCentTheme
 import com.nutricent.app.ui.theme.breakfastBackground
 import com.nutricent.app.ui.theme.breakfastBorder
 import com.nutricent.app.ui.theme.breakfastChip
@@ -62,82 +89,45 @@ import com.nutricent.app.ui.theme.lunchBorder
 import com.nutricent.app.ui.theme.lunchChip
 import com.nutricent.app.ui.theme.nutriBorderColor
 import com.nutricent.app.ui.theme.nutriButtonGreen
-import com.nutricent.app.ui.theme.NutriCentTheme
 import com.nutricent.app.ui.theme.nutriDarkGreen
-import com.nutricent.app.ui.theme.nutriScreenBackground
 import com.nutricent.app.ui.theme.snackBackground
 import com.nutricent.app.ui.theme.snackBorder
 import com.nutricent.app.ui.theme.snackChip
 import com.nutricent.app.util.formatRupiah
-import com.nutricent.app.viewmodel.FoodLogViewModel
+import com.nutricent.app.viewmodel.HomeUiState
+import com.nutricent.app.viewmodel.HomeViewModel
+import com.nutricent.app.viewmodel.MealSummary
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
-// ---------- Model UI untuk kartu Menu Hari Ini ----------
-
-data class MenuItemUi(
-    val title: String,
-    val foodName: String,
-    val kcal: Int,
-    val background: Color,
-    val border: Color,
-    val chipColor: Color,
-    @param:DrawableRes val imageRes: Int? = null
-)
-
-/**
- * Mengubah data makanan menjadi tampilan kartu sesuai jenis makanan.
- * Seluruh warna kartu berasal dari Color.kt.
- */
-@Composable
-private fun FoodLog.toMenuUi(): MenuItemUi = when (mealType) {
-    MealType.BREAKFAST -> MenuItemUi(
-        title = "Breakfast",
-        foodName = name,
-        kcal = calories,
-        background = MaterialTheme.colorScheme.breakfastBackground,
-        border = MaterialTheme.colorScheme.breakfastBorder,
-        chipColor = MaterialTheme.colorScheme.breakfastChip,
-        imageRes = imageRes
-    )
-
-    MealType.LUNCH -> MenuItemUi(
-        title = "Lunch",
-        foodName = name,
-        kcal = calories,
-        background = MaterialTheme.colorScheme.lunchBackground,
-        border = MaterialTheme.colorScheme.lunchBorder,
-        chipColor = MaterialTheme.colorScheme.lunchChip,
-        imageRes = imageRes
-    )
-
-    MealType.DINNER -> MenuItemUi(
-        title = "Dinner",
-        foodName = name,
-        kcal = calories,
-        background = MaterialTheme.colorScheme.dinnerBackground,
-        border = MaterialTheme.colorScheme.dinnerBorder,
-        chipColor = MaterialTheme.colorScheme.dinnerChip,
-        imageRes = imageRes
-    )
-
-    else -> MenuItemUi(
-        title = "Snack",
-        foodName = name,
-        kcal = calories,
-        background = MaterialTheme.colorScheme.snackBackground,
-        border = MaterialTheme.colorScheme.snackBorder,
-        chipColor = MaterialTheme.colorScheme.snackChip,
-        imageRes = imageRes
-    )
-}
-
-// ---------- Home Screen ----------
+// =====================================================
+// ENTRY POINT (dipanggil dari AppNavHost)
+// =====================================================
 
 @Composable
 fun HomeScreen(
-    foodLogViewModel: FoodLogViewModel,
+    homeViewModel: HomeViewModel,
+    onNavigateToJournal: () -> Unit,
+    onNavigateToScanner: () -> Unit,
+    onNavigateToDetail: (Int) -> Unit,
+    onNavigateToProfile: () -> Unit
+) {
+    val state by homeViewModel.uiState.collectAsState()
+
+    HomeScreenContent(
+        state = state,
+        onNavigateToJournal = onNavigateToJournal,
+        onNavigateToScanner = onNavigateToScanner,
+        onNavigateToDetail = onNavigateToDetail,
+        onNavigateToProfile = onNavigateToProfile
+    )
+}
+
+@Composable
+private fun HomeScreenContent(
+    state: HomeUiState,
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
@@ -145,48 +135,14 @@ fun HomeScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-
     val comingSoon: () -> Unit = {
-        scope.launch {
-            snackbarHostState.showSnackbar("Segera hadir")
-        }
+        scope.launch { snackbarHostState.showSnackbar("Segera hadir") }
     }
 
-    // ---------- Kalori ----------
-
-    val kaloriDikonsumsi =
-        foodLogViewModel.totalCalories.toDouble()
-
-    val kaloriTarget =
-        foodLogViewModel.userProfile.dailyCalorieTarget.toDouble()
-
-    val kaloriProgress =
-        if (kaloriTarget > 0) {
-            (kaloriDikonsumsi / kaloriTarget).toFloat()
-        } else {
-            0f
-        }
-
-    // ---------- Budget ----------
-
-    val budgetTotal = foodLogViewModel.userProfile.dailyBudget
-    val budgetSisa = foodLogViewModel.remainingBudget
-    val budgetTerpakai = budgetTotal - budgetSisa
-
-    val budgetProgress =
-        if (budgetTotal.toDouble() > 0) {
-            (budgetTerpakai.toDouble() / budgetTotal.toDouble()).toFloat()
-        } else {
-            0f
-        }
-
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.nutriScreenBackground,
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState)
-        },
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            // Menggunakan navbar bersama dari AppBottomBar.kt
             AppBottomBar(
                 selected = BottomTab.HOME,
                 onHomeClick = {},
@@ -197,57 +153,55 @@ fun HomeScreen(
             )
         }
     ) { padding ->
-        HomeContent(
-            modifier = Modifier.padding(padding),
-            userName = foodLogViewModel.userProfile.name,
-            consumedText = formatNumber(kaloriDikonsumsi),
-            targetText = formatNumber(kaloriTarget),
-            remainingText = formatNumber(
-                (kaloriTarget - kaloriDikonsumsi).coerceAtLeast(0.0)
-            ),
-            kaloriProgress = kaloriProgress,
-            spentText = formatRupiah(budgetTerpakai),
-            totalText = formatRupiah(budgetTotal),
-            budgetProgress = budgetProgress,
-            menus = foodLogViewModel.foodsOfSelectedDate.map {
-                it.toMenuUi()
-            },
-            onKaloriClick = onNavigateToJournal,
-            onBudgetClick = comingSoon,
-            onNotificationClick = comingSoon,
-            onSeeAll = onNavigateToJournal,
-            onCameraClick = {
-                onNavigateToScanner()
-            },
-            onTestDetailClick = {
-                foodLogViewModel.foodsOfSelectedDate
-                    .firstOrNull()
-                    ?.let { onNavigateToDetail(it.id) }
+        when {
+            state.isLoading -> Box(
+                Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.nutriButtonGreen)
             }
-        )
+
+            state.errorMessage != null -> Box(
+                Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = state.errorMessage.orEmpty(),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(24.dp)
+                )
+            }
+
+            else -> HomeBody(
+                modifier = Modifier.padding(padding),
+                state = state,
+                onKaloriClick = onNavigateToJournal,
+                onBudgetClick = comingSoon,
+                onNotificationClick = comingSoon,
+                onSettingsClick = comingSoon,
+                onSeeAll = onNavigateToJournal,
+                onScan = onNavigateToScanner
+            )
+        }
     }
 }
 
-// ---------- Isi layar ----------
+// =====================================================
+// ISI HOME (tanpa ViewModel, supaya bisa di-Preview)
+// =====================================================
 
 @Composable
-private fun HomeContent(
+private fun HomeBody(
     modifier: Modifier = Modifier,
-    userName: String,
-    consumedText: String,
-    targetText: String,
-    remainingText: String,
-    kaloriProgress: Float,
-    spentText: String,
-    totalText: String,
-    budgetProgress: Float,
-    menus: List<MenuItemUi>,
+    state: HomeUiState,
     onKaloriClick: () -> Unit,
     onBudgetClick: () -> Unit,
     onNotificationClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     onSeeAll: () -> Unit,
-    onCameraClick: (MenuItemUi) -> Unit,
-    onTestDetailClick: () -> Unit
+    onScan: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -257,45 +211,43 @@ private fun HomeContent(
             .padding(top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        HomeTopBar(
-            onNotificationClick = onNotificationClick
-        )
+        HomeTopBar(onNotificationClick, onSettingsClick)
+        GreetingRow(state.userName, state.dateLabel)
 
-        GreetingRow(userName = userName)
+        if (!state.hasProfile) {
+            InfoCard("Profil belum lengkap. Atur target kalori dan budget supaya ringkasan Home bisa dihitung.")
+        }
 
         KaloriCard(
-            consumedText = consumedText,
-            targetText = targetText,
-            remainingText = remainingText,
-            progress = kaloriProgress,
+            consumed = state.consumedCalories,
+            target = state.calorieTarget,
+            remaining = state.remainingCalories,
             onClick = onKaloriClick
         )
-
         BudgetCard(
-            spentText = spentText,
-            totalText = totalText,
-            progress = budgetProgress,
+            todaySpending = state.todaySpending,
+            monthlyBudget = state.monthlyBudget,
+            monthSpending = state.monthSpending,
+            remaining = state.remainingBudget,
             onClick = onBudgetClick
         )
-
         MenuHariIniSection(
-            menus = menus,
+            meals = state.meals,
+            hasFoodToday = state.hasFoodToday,
             onSeeAll = onSeeAll,
-            onCameraClick = onCameraClick
+            onScan = onScan
         )
-
-        RekomendasiSection(
-            text = "Jaga asupan protein kamu! Bisa bantu kenyang lebih lama dan menjaga massa otot."
-        )
+        RekomendasiSection(state.recommendation)
     }
 }
 
-// ---------- Top bar ----------
+// =====================================================
+// TOP BAR & GREETING
+// =====================================================
 
 @Composable
-private fun HomeTopBar(
-    onNotificationClick: () -> Unit
-) {
+private fun HomeTopBar(onNotificationClick: () -> Unit, onSettingsClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -306,365 +258,298 @@ private fun HomeTopBar(
             contentDescription = "Logo NutriCent",
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
-            modifier = Modifier
-                .height(65.dp)
-                .widthIn(max = 150.dp)
+            modifier = Modifier.height(32.dp).widthIn(max = 150.dp)
         )
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNotificationClick) {
                 Box {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Notifikasi",
-                        tint = MaterialTheme.colorScheme.nutriDarkGreen
-                    )
-
+                    Icon(Icons.Default.Notifications, "Notifikasi", tint = scheme.nutriDarkGreen)
                     Box(
-                        modifier = Modifier
+                        Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.homeNotificationRed)
+                            .background(scheme.homeNotificationRed)
                             .align(Alignment.TopEnd)
                     )
                 }
             }
-
-            ThemeSettingsMenu()
+            IconButton(onClick = onSettingsClick) {
+                Icon(Icons.Default.Settings, "Pengaturan", tint = scheme.nutriDarkGreen)
+            }
         }
     }
 }
 
-// ---------- Greeting ----------
-
 @Composable
-private fun GreetingRow(userName: String) {
+private fun GreetingRow(userName: String, dateLabel: String) {
+    val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.homeGreenTrack),
+            modifier = Modifier.size(52.dp).clip(CircleShape).background(scheme.homeGreenTrack),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = userName.take(1).uppercase(),
+                text = userName.firstOrNull()?.uppercase() ?: "N",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.nutriDarkGreen,
-                fontSize = 20.sp
+                color = scheme.nutriDarkGreen
             )
         }
-
         Spacer(Modifier.width(12.dp))
-
         Column {
             Text(
-                text = "Hai, $userName!",
-                fontSize = 20.sp,
+                text = if (userName.isBlank()) "Hai!" else "Hai, $userName!",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.nutriDarkGreen
+                color = scheme.nutriDarkGreen
             )
-
+            if (dateLabel.isNotBlank()) {
+                Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = scheme.homeTextSecondary)
+            }
             Text(
-                text = "Yuk, jaga kesehatan dan keuanganmu hari ini!",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.homeTextSecondary
+                "Yuk, jaga kesehatan dan keuanganmu hari ini!",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.homeTextSecondary
             )
         }
     }
 }
 
-// ---------- Card dasar ----------
+// =====================================================
+// CARD DASAR
+// =====================================================
 
 @Composable
-private fun SoftCard(
-    onClick: () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit
-) {
+private fun SoftCard(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.homeGreenSoft
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.nutriBorderColor),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
-        )
+        colors = CardDefaults.cardColors(containerColor = scheme.homeGreenSoft),
+        border = BorderStroke(1.dp, scheme.nutriBorderColor),
+        elevation = CardDefaults.cardElevation(0.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            content = content
-        )
+        Column(Modifier.padding(16.dp), content = content)
     }
 }
 
 @Composable
-private fun CardHeader(
-    title: String,
-    icon: @Composable () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+private fun CardHeader(title: String, icon: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.homeGreenTrack),
+            Modifier.size(24.dp).clip(CircleShape).background(scheme.homeGreenTrack),
             contentAlignment = Alignment.Center
-        ) {
-            icon()
-        }
-
+        ) { icon() }
         Spacer(Modifier.width(8.dp))
-
         Text(
-            text = title,
+            title,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.nutriDarkGreen,
-            fontSize = 15.sp,
+            color = scheme.nutriDarkGreen,
             modifier = Modifier.weight(1f)
         )
-
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.homeTextSecondary,
-            modifier = Modifier.size(18.dp)
+            Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+            tint = scheme.homeTextSecondary, modifier = Modifier.size(18.dp)
         )
     }
 }
 
-// ---------- Kalori ----------
+@Composable
+private fun InfoCard(message: String) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        text = message,
+        style = MaterialTheme.typography.bodySmall,
+        color = scheme.nutriDarkGreen,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(scheme.homeRecommendationYellow)
+            .padding(12.dp)
+    )
+}
+
+// =====================================================
+// KALORI
+// =====================================================
 
 @Composable
-private fun KaloriCard(
-    consumedText: String,
-    targetText: String,
-    remainingText: String,
-    progress: Float,
-    onClick: () -> Unit
-) {
-    val p = progress.coerceIn(0f, 1f)
+private fun KaloriCard(consumed: Int, target: Int?, remaining: Int?, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val progress = if (target != null && target > 0) (consumed.toFloat() / target).coerceIn(0f, 1f) else 0f
+    val percent = if (target != null && target > 0) consumed * 100 / target else null
 
     SoftCard(onClick = onClick) {
-        CardHeader(title = "Kalori") {
-            Icon(
-                imageVector = Icons.Default.Eco,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.nutriButtonGreen,
-                modifier = Modifier.size(14.dp)
-            )
+        CardHeader("Kalori") {
+            Icon(Icons.Default.Eco, null, tint = scheme.nutriButtonGreen, modifier = Modifier.size(14.dp))
         }
-
         Spacer(Modifier.height(12.dp))
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgress(
-                    progress = p,
-                    size = 88.dp,
-                    stroke = 10.dp
-                )
-
+                CircularProgress(progress, 88.dp, 10.dp, scheme.homeGreenTrack, scheme.nutriButtonGreen)
                 Spacer(Modifier.height(6.dp))
-
                 Text(
-                    text = "${(p * 100).toInt()}% terpenuhi",
-                    fontSize = 11.sp,
+                    text = if (percent != null) "$percent% terpenuhi" else "Target belum diatur",
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.nutriDarkGreen
+                    color = scheme.nutriDarkGreen
                 )
             }
-
             Spacer(Modifier.width(20.dp))
-
             Column {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        text = consumedText,
-                        fontSize = 36.sp,
+                        formatNumber(consumed),
+                        style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.nutriDarkGreen
+                        color = scheme.nutriDarkGreen
                     )
-
                     Spacer(Modifier.width(4.dp))
-
                     Text(
-                        text = "/ $targetText kcal",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.nutriDarkGreen,
+                        text = if (target != null) "/ ${formatNumber(target)} kcal" else "kcal",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.nutriDarkGreen,
                         modifier = Modifier.padding(bottom = 6.dp)
                     )
                 }
-
                 Spacer(Modifier.height(6.dp))
-
-                LegendDot(
-                    color = MaterialTheme.colorScheme.nutriButtonGreen,
-                    value = "$consumedText kcal",
-                    label = "dikonsumsi"
-                )
-
-                Spacer(Modifier.height(2.dp))
-
-                LegendDot(
-                    color = MaterialTheme.colorScheme.homeGreenTrack,
-                    value = "$remainingText kcal",
-                    label = "sisa"
-                )
+                LegendDot(scheme.nutriButtonGreen, "${formatNumber(consumed)} kcal", "dikonsumsi")
+                if (remaining != null) {
+                    Spacer(Modifier.height(2.dp))
+                    if (remaining >= 0) {
+                        LegendDot(scheme.homeGreenTrack, "${formatNumber(remaining)} kcal", "sisa")
+                    } else {
+                        LegendDot(scheme.error, "${formatNumber(abs(remaining))} kcal", "melebihi target")
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CircularProgress(
-    progress: Float,
-    size: Dp,
-    stroke: Dp
-) {
-    val trackColor = MaterialTheme.colorScheme.homeGreenTrack
-    val progressColor = MaterialTheme.colorScheme.nutriButtonGreen
-
+private fun CircularProgress(progress: Float, size: Dp, stroke: Dp, trackColor: Color, color: Color) {
     Canvas(Modifier.size(size)) {
         val strokePx = stroke.toPx()
-        val arcSize = Size(
-            width = this.size.width - strokePx,
-            height = this.size.height - strokePx
-        )
+        val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
         val topLeft = Offset(strokePx / 2, strokePx / 2)
-
+        drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = Stroke(strokePx))
         drawArc(
-            color = trackColor,
-            startAngle = 0f,
-            sweepAngle = 360f,
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(strokePx)
-        )
-
-        drawArc(
-            color = progressColor,
-            startAngle = -90f,
-            sweepAngle = 360f * progress.coerceIn(0f, 1f),
-            useCenter = false,
-            topLeft = topLeft,
-            size = arcSize,
-            style = Stroke(
-                width = strokePx,
-                cap = StrokeCap.Round
-            )
+            color, -90f, 360f * progress, false, topLeft, arcSize,
+            style = Stroke(strokePx, cap = StrokeCap.Round)
         )
     }
 }
 
 @Composable
-private fun LegendDot(
-    color: Color,
-    value: String,
-    label: String
-) {
+private fun LegendDot(color: Color, value: String, label: String) {
+    val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
-
-        Text(
-            text = value,
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.nutriDarkGreen
-        )
-
+        Text(value, style = MaterialTheme.typography.labelSmall, color = scheme.nutriDarkGreen)
         Spacer(Modifier.width(3.dp))
-
-        Text(
-            text = "($label)",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.homeTextSecondary
-        )
+        Text("($label)", style = MaterialTheme.typography.labelSmall, color = scheme.homeTextSecondary)
     }
 }
 
-// ---------- Budget ----------
+// =====================================================
+// BUDGET
+// =====================================================
 
 @Composable
 private fun BudgetCard(
-    spentText: String,
-    totalText: String,
-    progress: Float,
+    todaySpending: Int,
+    monthlyBudget: Int?,
+    monthSpending: Int,
+    remaining: Int?,
     onClick: () -> Unit
 ) {
-    val p = progress.coerceIn(0f, 1f)
-
+    val scheme = MaterialTheme.colorScheme
     SoftCard(onClick = onClick) {
-        CardHeader(title = "Budget") {
+        CardHeader("Budget") {
             Text(
-                text = "Rp",
-                fontSize = 9.sp,
+                "Rp",
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.nutriButtonGreen
+                color = scheme.nutriButtonGreen
             )
         }
-
         Spacer(Modifier.height(8.dp))
-
         Text(
-            text = spentText,
-            fontSize = 24.sp,
+            formatRupiah(todaySpending),
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.nutriDarkGreen
+            color = scheme.nutriDarkGreen
         )
-
-        Text(
-            text = "/ $totalText",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.homeTextSecondary
-        )
-
+        Text("pengeluaran hari ini", style = MaterialTheme.typography.bodySmall, color = scheme.homeTextSecondary)
         Spacer(Modifier.height(8.dp))
 
-        LinearProgressIndicator(
-            progress = { p },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(50)),
-            color = MaterialTheme.colorScheme.nutriButtonGreen,
-            trackColor = MaterialTheme.colorScheme.homeGreenTrack,
-            strokeCap = StrokeCap.Round,
-            gapSize = 0.dp,
-            drawStopIndicator = {}
-        )
-
-        Spacer(Modifier.height(6.dp))
-
-        Text(
-            text = "${(p * 100).toInt()}% terpakai",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.nutriDarkGreen
-        )
+        if (monthlyBudget != null && remaining != null) {
+            val progress = (monthSpending.toFloat() / monthlyBudget).coerceIn(0f, 1f)
+            val percent = monthSpending * 100 / monthlyBudget
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
+                color = if (remaining < 0) scheme.error else scheme.nutriButtonGreen,
+                trackColor = scheme.homeGreenTrack,
+                strokeCap = StrokeCap.Round,
+                gapSize = 0.dp,
+                drawStopIndicator = {}
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    "$percent% terpakai bulan ini",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.nutriDarkGreen
+                )
+                Text(
+                    text = if (remaining >= 0) "Sisa ${formatRupiah(remaining)}"
+                    else "Melebihi ${formatRupiah(abs(remaining))}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (remaining < 0) scheme.error else scheme.homeTextSecondary
+                )
+            }
+        } else {
+            Text(
+                "Budget bulanan belum diatur.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.homeTextSecondary
+            )
+        }
     }
 }
 
-// ---------- Menu hari ini ----------
+// =====================================================
+// MENU HARI INI (ringkasan makanan yang sudah dicatat hari ini)
+// =====================================================
+
+private data class MealPalette(val label: String, val background: Color, val border: Color, val chip: Color)
+
+@Composable
+private fun MealType.palette(): MealPalette {
+    val c = MaterialTheme.colorScheme
+    return when (this) {
+        MealType.BREAKFAST -> MealPalette("Breakfast", c.breakfastBackground, c.breakfastBorder, c.breakfastChip)
+        MealType.LUNCH -> MealPalette("Lunch", c.lunchBackground, c.lunchBorder, c.lunchChip)
+        MealType.DINNER -> MealPalette("Dinner", c.dinnerBackground, c.dinnerBorder, c.dinnerChip)
+        else -> MealPalette("Snack", c.snackBackground, c.snackBorder, c.snackChip)
+    }
+}
 
 @Composable
 private fun MenuHariIniSection(
-    menus: List<MenuItemUi>,
+    meals: List<MealSummary>,
+    hasFoodToday: Boolean,
     onSeeAll: () -> Unit,
-    onCameraClick: (MenuItemUi) -> Unit
+    onScan: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -673,306 +558,221 @@ private fun MenuHariIniSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.homeGreenTrack),
+                    Modifier.size(24.dp).clip(CircleShape).background(scheme.homeGreenTrack),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Restaurant,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.nutriButtonGreen,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Icon(Icons.Default.Restaurant, null, tint = scheme.nutriButtonGreen, modifier = Modifier.size(14.dp))
                 }
-
                 Spacer(Modifier.width(8.dp))
-
                 Text(
-                    text = "Menu Hari Ini",
+                    "Menu Hari Ini",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.nutriDarkGreen,
-                    fontSize = 16.sp
+                    color = scheme.nutriDarkGreen
                 )
             }
-
-            TextButton(
-                onClick = onSeeAll,
-                contentPadding = PaddingValues(0.dp)
-            ) {
-                Text(
-                    text = "Lihat Semua",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.nutriDarkGreen
-                )
-
+            TextButton(onClick = onSeeAll, contentPadding = PaddingValues(0.dp)) {
+                Text("Lihat Semua", style = MaterialTheme.typography.labelMedium, color = scheme.nutriDarkGreen)
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.nutriDarkGreen,
-                    modifier = Modifier.size(16.dp)
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+                    tint = scheme.nutriDarkGreen, modifier = Modifier.size(16.dp)
                 )
             }
         }
-
         Spacer(Modifier.height(8.dp))
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(menus) { menu ->
-                MenuCard(menu = menu) {
-                    onCameraClick(menu)
-                }
-            }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(meals) { meal -> MealCard(meal, onClick = onSeeAll, onScan = onScan) }
+        }
+        if (!hasFoodToday) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Belum ada makanan yang dicatat hari ini. Tekan tombol kamera untuk menambah.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.homeTextSecondary
+            )
         }
     }
 }
 
 @Composable
-private fun MenuCard(
-    menu: MenuItemUi,
-    onCameraClick: () -> Unit
-) {
+private fun MealCard(meal: MealSummary, onClick: () -> Unit, onScan: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = meal.mealType.palette()
+    val foodLabel = when (meal.foodNames.size) {
+        0 -> "Belum ada"
+        1 -> meal.foodNames.first()
+        else -> "${meal.foodNames.first()} +${meal.foodNames.size - 1}"
+    }
+
     Column(
         modifier = Modifier
             .width(100.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(menu.background)
-            .border(
-                width = 1.dp,
-                color = menu.border,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .padding(
-                vertical = 10.dp,
-                horizontal = 6.dp
-            ),
+            .background(palette.background)
+            .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Foto makanan: Entity hanya punya imageUrl, jadi sementara pakai ikon.
+        // Kalau project sudah memakai Coil, ganti dengan AsyncImage(imageUrl).
         Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+            Modifier.size(64.dp).clip(CircleShape).background(scheme.background.copy(alpha = 0.7f)),
             contentAlignment = Alignment.Center
         ) {
-            if (menu.imageRes != null) {
-                Image(
-                    painter = painterResource(menu.imageRes),
-                    contentDescription = menu.foodName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Restaurant,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.nutriDarkGreen.copy(alpha = 0.6f)
-                )
-            }
+            Icon(Icons.Default.Restaurant, null, tint = scheme.nutriDarkGreen.copy(alpha = 0.6f))
         }
-
         Spacer(Modifier.height(8.dp))
-
         Text(
-            text = menu.title,
-            fontSize = 12.sp,
+            palette.label,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.nutriDarkGreen,
+            color = scheme.nutriDarkGreen,
             maxLines = 1
         )
-
         Text(
-            text = menu.foodName,
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.homeTextSecondary,
+            foodLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.homeTextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-
         Spacer(Modifier.height(4.dp))
-
         Text(
-            text = "${menu.kcal} kcal",
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            "${formatNumber(meal.calories)} kcal",
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.nutriDarkGreen,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(menu.chipColor)
-                .padding(
-                    horizontal = 8.dp,
-                    vertical = 2.dp
-                )
+                .background(palette.chip)
+                .padding(horizontal = 8.dp, vertical = 2.dp)
         )
-
         Spacer(Modifier.height(8.dp))
-
         FilledIconButton(
-            onClick = onCameraClick,
+            onClick = onScan,
             modifier = Modifier.size(28.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary
-            )
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = scheme.nutriButtonGreen)
         ) {
-            Icon(
-                imageVector = Icons.Default.CameraAlt,
-                contentDescription = "Scan makanan",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(14.dp)
-            )
+            Icon(Icons.Default.CameraAlt, "Scan", tint = scheme.onPrimary, modifier = Modifier.size(14.dp))
         }
     }
 }
 
-// ---------- Rekomendasi ----------
+// =====================================================
+// REKOMENDASI
+// =====================================================
 
 @Composable
 private fun RekomendasiSection(text: String) {
+    val scheme = MaterialTheme.colorScheme
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.homeRecommendationYellow),
+                Modifier.size(24.dp).clip(CircleShape).background(scheme.homeRecommendationYellow),
                 contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "💡",
-                    fontSize = 12.sp
-                )
-            }
-
+            ) { Text("💡", style = MaterialTheme.typography.labelSmall) }
             Spacer(Modifier.width(8.dp))
-
             Text(
-                text = "Rekomendasi Hari Ini",
+                "Rekomendasi Hari Ini",
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.nutriDarkGreen,
-                fontSize = 16.sp
+                color = scheme.nutriDarkGreen
             )
         }
-
         Spacer(Modifier.height(8.dp))
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.homeGreenSoft)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.nutriBorderColor,
-                        shape = RoundedCornerShape(16.dp)
-                    )
+                    .background(scheme.homeGreenSoft)
+                    .border(1.dp, scheme.nutriBorderColor, RoundedCornerShape(16.dp))
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.homeGreenTrack),
+                    Modifier.size(32.dp).clip(CircleShape).background(scheme.homeGreenTrack),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Eco,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.nutriButtonGreen,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Icon(Icons.Default.Eco, null, tint = scheme.nutriButtonGreen, modifier = Modifier.size(18.dp))
                 }
-
                 Spacer(Modifier.width(10.dp))
-
                 Text(
-                    text = text,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.nutriDarkGreen,
-                    maxLines = 3,
+                    text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.nutriDarkGreen,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-
             Spacer(Modifier.width(8.dp))
-
-            CentyMascot()
+            Image(
+                painter = painterResource(R.drawable.maskot_nutricent),
+                contentDescription = "Centy",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(72.dp)
+            )
         }
     }
 }
 
+// =====================================================
+// HELPER
+// =====================================================
+
+private fun formatNumber(value: Int): String =
+    NumberFormat.getNumberInstance(Locale.US).format(value)
+
+// =====================================================
+// PREVIEW (data contoh hanya untuk preview)
+// =====================================================
+
+@Preview(showBackground = true, widthDp = 390, heightDp = 900)
 @Composable
-private fun CentyMascot() {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(96.dp)
-    ) {
-        Text(
-            text = "Centy here!\nMinum air putih cukup hari ini, ya!",
-            fontSize = 8.sp,
-            lineHeight = 10.sp,
-            color = MaterialTheme.colorScheme.nutriDarkGreen,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.homeGreenSoft)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.nutriBorderColor,
-                    shape = RoundedCornerShape(12.dp)
-                )
-                .padding(6.dp)
-        )
-
-        Spacer(Modifier.height(4.dp))
-
-        Image(
-            painter = painterResource(R.drawable.maskot_nutricent),
-            contentDescription = "Centy",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(72.dp)
+private fun HomeBodyPreview() {
+    NutriCentTheme {
+        HomeBody(
+            state = HomeUiState(
+                isLoading = false,
+                dateLabel = "Jumat, 20 November 2026",
+                hasProfile = true,
+                userName = "Feby",
+                consumedCalories = 1100,
+                calorieTarget = 1500,
+                remainingCalories = 400,
+                todaySpending = 26_000,
+                monthlyBudget = 1_200_000,
+                monthSpending = 780_000,
+                remainingBudget = 420_000,
+                meals = listOf(
+                    MealSummary(MealType.BREAKFAST, listOf("Oatmeal Pisang"), 350),
+                    MealSummary(MealType.LUNCH, listOf("Nasi Ayam Bakar", "Es Teh"), 520),
+                    MealSummary(MealType.DINNER, listOf("Gado-gado"), 230),
+                    MealSummary(MealType.SNACK, emptyList(), 0)
+                ),
+                totalFoodCount = 4,
+                recommendation = "Jaga asupan protein kamu! Bisa bantu kenyang lebih lama dan menjaga massa otot."
+            ),
+            onKaloriClick = {}, onBudgetClick = {}, onNotificationClick = {},
+            onSettingsClick = {}, onSeeAll = {}, onScan = {}
         )
     }
 }
 
-// ---------- Helper ----------
-
-private fun formatNumber(value: Double): String =
-    NumberFormat.getNumberInstance(Locale.US).apply {
-        maximumFractionDigits = 0
-    }.format(value)
-
-// ---------- Preview ----------
-
-@Preview(
-    showBackground = true,
-    widthDp = 390,
-    heightDp = 844,
-    name = "NutriCent Home Content"
-)
+@Preview(showBackground = true, widthDp = 390, heightDp = 900)
 @Composable
-private fun HomeContentPreview() {
+private fun HomeBodyEmptyPreview() {
     NutriCentTheme {
-        HomeContent(
-            userName = "Feby",
-            consumedText = "1,100",
-            targetText = "1,500",
-            remainingText = "400",
-            kaloriProgress = 0.73f,
-            spentText = "Rp26.000",
-            totalText = "Rp40.000",
-            budgetProgress = 0.65f,
-            menus = DummyData.foodLogs
-                .take(4)
-                .map { it.toMenuUi() },
-            onKaloriClick = {},
-            onBudgetClick = {},
-            onNotificationClick = {},
-            onSeeAll = {},
-            onCameraClick = {},
-            onTestDetailClick = {}
+        HomeBody(
+            state = HomeUiState(
+                isLoading = false,
+                dateLabel = "Jumat, 20 November 2026",
+                meals = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK)
+                    .map { MealSummary(it, emptyList(), 0) },
+                recommendation = "Atur target kalori di profil kamu supaya pemantauan asupan lebih akurat."
+            ),
+            onKaloriClick = {}, onBudgetClick = {}, onNotificationClick = {},
+            onSettingsClick = {}, onSeeAll = {}, onScan = {}
         )
     }
 }
