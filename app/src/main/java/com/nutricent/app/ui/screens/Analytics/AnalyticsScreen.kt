@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -68,6 +70,7 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
 
+
 // =====================================================
 // ENTRY POINT (dipanggil dari AppNavHost)
 // =====================================================
@@ -77,17 +80,24 @@ fun AnalyticsScreen(
     analyticsViewModel: AnalyticsViewModel,
     onNavigateToHome: () -> Unit,
     onNavigateToJournal: () -> Unit,
-    onNavigateToScanner: () -> Unit
+    onNavigateToScanner: () -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     val state by analyticsViewModel.uiState.collectAsState()
+
     AnalyticsScreenContent(
         state = state,
         onPeriodSelected = analyticsViewModel::onPeriodSelected,
         onNavigateToHome = onNavigateToHome,
         onNavigateToJournal = onNavigateToJournal,
-        onNavigateToScanner = onNavigateToScanner
+        onNavigateToScanner = onNavigateToScanner,
+        onNavigateToProfile = onNavigateToProfile
     )
 }
+
+// =====================================================
+// ANALYTICS SCREEN CONTENT
+// =====================================================
 
 @Composable
 private fun AnalyticsScreenContent(
@@ -95,28 +105,36 @@ private fun AnalyticsScreenContent(
     onPeriodSelected: (AnalyticsPeriod) -> Unit,
     onNavigateToHome: () -> Unit,
     onNavigateToJournal: () -> Unit,
-    onNavigateToScanner: () -> Unit
+    onNavigateToScanner: () -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
     val comingSoon: () -> Unit = {
-        scope.launch { snackbarHostState.showSnackbar("Segera hadir") }
+        scope.launch {
+            snackbarHostState.showSnackbar("Segera hadir")
+        }
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState)
+        },
         bottomBar = {
             AppBottomBar(
                 selected = BottomTab.ANALYTICS,
                 onHomeClick = onNavigateToHome,
                 onJournalClick = onNavigateToJournal,
                 onScanClick = onNavigateToScanner,
-                onComingSoon = comingSoon,
-                onAnalyticsClick = {}
+                onAnalyticsClick = {},
+                onProfileClick = onNavigateToProfile,
+                onComingSoon = comingSoon
             )
         }
     ) { padding ->
+
         AnalyticsBody(
             modifier = Modifier.padding(padding),
             state = state,
@@ -351,6 +369,7 @@ private fun ChartCard(
     }
 }
 
+
 @Composable
 private fun BarChart(
     points: List<ChartPoint>,
@@ -363,57 +382,115 @@ private fun BarChart(
 ) {
     val labelColor = MaterialTheme.colorScheme.homeTextSecondary
 
+    val maxValue = maxOf(
+        points.maxOfOrNull { it.value } ?: 0,
+        targetLine ?: 0,
+        1
+    ).toFloat()
+
+    // Animasi setiap batang grafik.
+    val animatedHeights = points.map { point ->
+        animateFloatAsState(
+            targetValue = if (point.hasData) {
+                point.value / maxValue
+            } else {
+                0f
+            },
+            animationSpec = tween(
+                durationMillis = 450
+            ),
+            label = "bar-${point.label}"
+        )
+    }
+
     Column {
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+        ) {
             if (points.isEmpty()) return@Canvas
+
             val slot = size.width / points.size
-            val barWidth = (slot * 0.62f).coerceAtMost(28.dp.toPx())
-            val maxValue = maxOf(points.maxOf { it.value }, targetLine ?: 0, 1).toFloat()
+            val barWidth = (slot * 0.62f)
+                .coerceAtMost(28.dp.toPx())
+
             val chartHeight = size.height
             val stub = 2.dp.toPx()
 
             points.forEachIndexed { index, point ->
+
+                val animatedFraction =
+                    animatedHeights[index].value
+
                 val barHeight = if (point.hasData) {
-                    maxOf(point.value / maxValue * chartHeight, stub)
-                } else stub
+                    maxOf(
+                        animatedFraction * chartHeight,
+                        stub
+                    )
+                } else {
+                    stub
+                }
+
                 val color = when {
                     !point.hasData -> emptyColor
                     point.isHighlighted -> highlightColor
                     else -> barColor
                 }
+
                 drawRoundRect(
                     color = color,
-                    topLeft = Offset(index * slot + (slot - barWidth) / 2, chartHeight - barHeight),
-                    size = Size(barWidth, barHeight),
-                    cornerRadius = CornerRadius(barWidth / 4)
+                    topLeft = Offset(
+                        x = index * slot + (slot - barWidth) / 2,
+                        y = chartHeight - barHeight
+                    ),
+                    size = Size(
+                        width = barWidth,
+                        height = barHeight
+                    ),
+                    cornerRadius = CornerRadius(
+                        barWidth / 4
+                    )
                 )
             }
 
+            // Garis target kalori.
             targetLine?.let { target ->
-                val y = chartHeight - target / maxValue * chartHeight
+                val y =
+                    chartHeight - (target / maxValue) * chartHeight
+
                 drawLine(
                     color = targetColor,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = 1.5.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(12f, 10f)
+                    )
                 )
             }
         }
 
         Spacer(Modifier.height(6.dp))
+
+        // Label grafik.
         Row(Modifier.fillMaxWidth()) {
             points.forEachIndexed { index, point ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    if (index % labelStep == 0) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (index % labelStep.coerceAtLeast(1) == 0) {
                         Text(
                             text = point.label,
                             style = MaterialTheme.typography.labelSmall,
                             color = labelColor,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.wrapContentWidth(unbounded = true)
+                            modifier = Modifier.wrapContentWidth(
+                                unbounded = true
+                            )
                         )
                     }
                 }

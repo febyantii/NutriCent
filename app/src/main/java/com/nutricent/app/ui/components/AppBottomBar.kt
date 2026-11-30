@@ -38,12 +38,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+// ==========================================
+// BOTTOM NAVIGATION TAB
+// ==========================================
+
 enum class BottomTab {
     HOME,
     JOURNAL,
     ANALYTICS,
     PROFILE
 }
+
+// ==========================================
+// APP BOTTOM BAR
+// ==========================================
 
 @Composable
 fun AppBottomBar(
@@ -52,13 +60,12 @@ fun AppBottomBar(
     onJournalClick: () -> Unit,
     onScanClick: () -> Unit,
     onComingSoon: () -> Unit,
-    // Default keeps existing call sites (for example JournalScreen) compatible.
+    onAnalyticsClick: () -> Unit = onComingSoon,
     onProfileClick: () -> Unit = onComingSoon,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
 
-    // Warna dari theme, otomatis menyesuaikan dark mode
     val navbarBackground = colors.surface
     val scanButtonColor = colors.primary
     val scanIconColor = colors.onPrimary
@@ -86,6 +93,7 @@ fun AppBottomBar(
                 ),
             color = navbarBackground
         ) {
+
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -99,6 +107,7 @@ fun AppBottomBar(
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
 
+                // HOME
                 NavbarItem(
                     icon = Icons.Filled.Home,
                     label = "Beranda",
@@ -107,6 +116,7 @@ fun AppBottomBar(
                     modifier = Modifier.weight(1f)
                 )
 
+                // JOURNAL
                 NavbarItem(
                     icon = Icons.Filled.MenuBook,
                     label = "Jurnal",
@@ -115,19 +125,21 @@ fun AppBottomBar(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Space untuk tombol scan
+                // SPACE FOR SCAN BUTTON
                 Spacer(
                     modifier = Modifier.width(76.dp)
                 )
 
+                // ANALYTICS
                 NavbarItem(
                     icon = Icons.Filled.BarChart,
                     label = "Analitik",
                     selected = selected == BottomTab.ANALYTICS,
-                    onClick = onComingSoon,
+                    onClick = onAnalyticsClick,
                     modifier = Modifier.weight(1f)
                 )
 
+                // PROFILE
                 NavbarItem(
                     icon = Icons.Filled.Person,
                     label = "Profil",
@@ -158,6 +170,7 @@ fun AppBottomBar(
             color = navbarBackground,
             shadowElevation = 0.dp
         ) {
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -168,6 +181,7 @@ fun AppBottomBar(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = "Scan makanan",
@@ -193,8 +207,6 @@ private fun NavbarItem(
 ) {
     val colors = MaterialTheme.colorScheme
 
-    // Aktif: primary, inactive: onSurfaceVariant
-    // Tidak menggunakan alpha agar teks tetap terbaca
     val itemColor = if (selected) {
         colors.primary
     } else {
@@ -220,7 +232,9 @@ private fun NavbarItem(
             modifier = Modifier.size(25.dp)
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(
+            modifier = Modifier.height(4.dp)
+        )
 
         Text(
             text = label,
@@ -234,9 +248,11 @@ private fun NavbarItem(
             maxLines = 1
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(
+            modifier = Modifier.height(4.dp)
+        )
 
-        // Indikator di bawah item aktif
+        // ACTIVE TAB INDICATOR
         Box(
             modifier = Modifier
                 .width(20.dp)

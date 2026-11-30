@@ -112,7 +112,8 @@ fun HomeScreen(
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToAnalytics: () -> Unit = {}
 ) {
     val state by homeViewModel.uiState.collectAsState()
 
@@ -121,7 +122,8 @@ fun HomeScreen(
         onNavigateToJournal = onNavigateToJournal,
         onNavigateToScanner = onNavigateToScanner,
         onNavigateToDetail = onNavigateToDetail,
-        onNavigateToProfile = onNavigateToProfile
+        onNavigateToProfile = onNavigateToProfile,
+        onNavigateToAnalytics = onNavigateToAnalytics
     )
 }
 
@@ -131,7 +133,8 @@ private fun HomeScreenContent(
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToAnalytics: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -149,6 +152,7 @@ private fun HomeScreenContent(
                 onJournalClick = onNavigateToJournal,
                 onScanClick = onNavigateToScanner,
                 onComingSoon = comingSoon,
+                onAnalyticsClick = onNavigateToAnalytics,
                 onProfileClick = onNavigateToProfile
             )
         }

@@ -79,7 +79,8 @@ fun JournalScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
-    onNavigateToProfile: () -> Unit = {}
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToAnalytics: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -102,6 +103,7 @@ fun JournalScreen(
                 onHomeClick = onNavigateToHome,
                 onJournalClick = {},
                 onScanClick = onNavigateToScanner,
+                onAnalyticsClick = onNavigateToAnalytics,
                 onProfileClick = onNavigateToProfile,
                 onComingSoon = {
                     scope.launch {

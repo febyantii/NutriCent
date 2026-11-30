@@ -1,8 +1,13 @@
+
 package com.nutricent.app.navigation
 
 import android.net.Uri
 
 sealed class Screen(val route: String) {
+
+    // ==========================================
+    // AUTHENTICATION
+    // ==========================================
 
     data object Login : Screen("login")
 
@@ -14,11 +19,21 @@ sealed class Screen(val route: String) {
         }
     }
 
+    // ==========================================
+    // MAIN NAVIGATION
+    // ==========================================
+
     data object Home : Screen("home")
 
     data object Journal : Screen("journal")
 
+    data object Analytics : Screen("analytics")
+
     data object Profile : Screen("profile")
+
+    // ==========================================
+    // OTHER SCREENS
+    // ==========================================
 
     data object WeightHistory : Screen("weight-history")
 
@@ -27,6 +42,8 @@ sealed class Screen(val route: String) {
     data object Detail : Screen("detail/{foodId}") {
         const val ARG_FOOD_ID = "foodId"
 
-        fun createRoute(foodId: Int) = "detail/$foodId"
+        fun createRoute(foodId: Int): String {
+            return "detail/$foodId"
+        }
     }
 }
