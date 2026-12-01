@@ -1,8 +1,8 @@
 package com.nutricent.app.data.remote
 
 import com.nutricent.app.BuildConfig
-import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 
 object SupabaseClientProvider {
@@ -20,7 +20,10 @@ object SupabaseClientProvider {
             supabaseUrl = BuildConfig.SUPABASE_URL,
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         ) {
-            install(Auth)
+            install(Auth) {
+                scheme = "com.nutricent.app"
+                host = "login-callback"
+            }
             install(Postgrest)
         }
     }

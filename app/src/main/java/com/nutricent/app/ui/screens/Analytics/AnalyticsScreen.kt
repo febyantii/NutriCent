@@ -1,7 +1,10 @@
 package com.nutricent.app.ui.screens.Analystics
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,16 +19,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,15 +53,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.nutricent.app.R
 import com.nutricent.app.ui.components.AppBottomBar
 import com.nutricent.app.ui.components.BottomTab
+import com.nutricent.app.ui.components.ThemeSettingsMenu
 import com.nutricent.app.ui.theme.NutriCentTheme
 import com.nutricent.app.ui.theme.homeGreenSoft
 import com.nutricent.app.ui.theme.homeGreenTrack
+import com.nutricent.app.ui.theme.homeNotificationRed
 import com.nutricent.app.ui.theme.homeTextSecondary
 import com.nutricent.app.ui.theme.nutriBorderColor
 import com.nutricent.app.ui.theme.nutriButtonGreen
@@ -66,14 +78,7 @@ import com.nutricent.app.viewmodel.AnalyticsViewModel
 import com.nutricent.app.viewmodel.BudgetProjection
 import com.nutricent.app.viewmodel.ChartPoint
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.abs
-
-
-// =====================================================
-// ENTRY POINT (dipanggil dari AppNavHost)
-// =====================================================
 
 @Composable
 fun AnalyticsScreen(
@@ -94,10 +99,6 @@ fun AnalyticsScreen(
         onNavigateToProfile = onNavigateToProfile
     )
 }
-
-// =====================================================
-// ANALYTICS SCREEN CONTENT
-// =====================================================
 
 @Composable
 private fun AnalyticsScreenContent(
@@ -134,24 +135,25 @@ private fun AnalyticsScreenContent(
             )
         }
     ) { padding ->
-
         AnalyticsBody(
             modifier = Modifier.padding(padding),
             state = state,
-            onPeriodSelected = onPeriodSelected
+            onPeriodSelected = onPeriodSelected,
+            onNotificationClick = {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Belum ada notifikasi baru")
+                }
+            }
         )
     }
 }
-
-// =====================================================
-// ISI HALAMAN (tanpa ViewModel, supaya bisa di-Preview)
-// =====================================================
 
 @Composable
 private fun AnalyticsBody(
     modifier: Modifier = Modifier,
     state: AnalyticsUiState,
-    onPeriodSelected: (AnalyticsPeriod) -> Unit
+    onPeriodSelected: (AnalyticsPeriod) -> Unit,
+    onNotificationClick: () -> Unit = {}
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -159,18 +161,24 @@ private fun AnalyticsBody(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp, bottom = 24.dp),
+            .padding(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column {
+        AnalyticsTopBar(onNotificationClick = onNotificationClick)
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                "Analitik",
+                text = "Analitik",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = scheme.nutriDarkGreen
             )
             if (state.periodLabel.isNotBlank()) {
-                Text(state.periodLabel, style = MaterialTheme.typography.bodySmall, color = scheme.homeTextSecondary)
+                Text(
+                    text = state.periodLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.homeTextSecondary
+                )
             }
         }
 
@@ -218,9 +226,44 @@ private fun AnalyticsBody(
     }
 }
 
-// =====================================================
-// FILTER PERIODE
-// =====================================================
+@Composable
+private fun AnalyticsTopBar(onNotificationClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Image(
+            painter = painterResource(R.drawable.logo_nutricent),
+            contentDescription = "Logo NutriCent",
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.CenterStart,
+            modifier = Modifier
+                .height(55.dp)
+                .widthIn(max = 145.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onNotificationClick) {
+                Box {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = "Notifikasi",
+                        tint = scheme.nutriDarkGreen
+                    )
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(scheme.homeNotificationRed)
+                            .align(Alignment.TopEnd)
+                    )
+                }
+            }
+            ThemeSettingsMenu()
+        }
+    }
+}
 
 @Composable
 private fun PeriodSelector(selected: AnalyticsPeriod, onSelected: (AnalyticsPeriod) -> Unit) {
@@ -228,17 +271,17 @@ private fun PeriodSelector(selected: AnalyticsPeriod, onSelected: (AnalyticsPeri
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
+            .clip(CircleShape)
             .background(scheme.homeGreenSoft)
-            .border(1.dp, scheme.nutriBorderColor, RoundedCornerShape(50))
+            .border(1.dp, scheme.nutriBorderColor, CircleShape)
             .padding(4.dp)
     ) {
-        AnalyticsPeriod.values().forEach { period ->
+        AnalyticsPeriod.entries.forEach { period ->
             val isSelected = period == selected
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(50))
+                    .clip(CircleShape)
                     .background(if (isSelected) scheme.nutriButtonGreen else Color.Transparent)
                     .clickable { onSelected(period) }
                     .padding(vertical = 8.dp),
@@ -254,10 +297,6 @@ private fun PeriodSelector(selected: AnalyticsPeriod, onSelected: (AnalyticsPeri
         }
     }
 }
-
-// =====================================================
-// RINGKASAN
-// =====================================================
 
 @Composable
 private fun SummaryRow(state: AnalyticsUiState) {
@@ -291,7 +330,7 @@ private fun StatCard(modifier: Modifier, title: String, value: String, subtitle:
     val scheme = MaterialTheme.colorScheme
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = scheme.homeGreenSoft),
         border = BorderStroke(1.dp, scheme.nutriBorderColor),
         elevation = CardDefaults.cardElevation(0.dp)
@@ -311,10 +350,6 @@ private fun StatCard(modifier: Modifier, title: String, value: String, subtitle:
     }
 }
 
-// =====================================================
-// GRAFIK BATANG (Canvas, tanpa library tambahan)
-// =====================================================
-
 @Composable
 private fun ChartCard(
     title: String,
@@ -329,7 +364,7 @@ private fun ChartCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = scheme.homeGreenSoft),
         border = BorderStroke(1.dp, scheme.nutriBorderColor),
         elevation = CardDefaults.cardElevation(0.dp)
@@ -369,7 +404,6 @@ private fun ChartCard(
     }
 }
 
-
 @Composable
 private fun BarChart(
     points: List<ChartPoint>,
@@ -388,7 +422,6 @@ private fun BarChart(
         1
     ).toFloat()
 
-    // Animasi setiap batang grafik.
     val animatedHeights = points.map { point ->
         animateFloatAsState(
             targetValue = if (point.hasData) {
@@ -396,9 +429,7 @@ private fun BarChart(
             } else {
                 0f
             },
-            animationSpec = tween(
-                durationMillis = 450
-            ),
+            animationSpec = tween(durationMillis = 450),
             label = "bar-${point.label}"
         )
     }
@@ -412,22 +443,14 @@ private fun BarChart(
             if (points.isEmpty()) return@Canvas
 
             val slot = size.width / points.size
-            val barWidth = (slot * 0.62f)
-                .coerceAtMost(28.dp.toPx())
-
+            val barWidth = (slot * 0.62f).coerceAtMost(28.dp.toPx())
             val chartHeight = size.height
             val stub = 2.dp.toPx()
 
             points.forEachIndexed { index, point ->
-
-                val animatedFraction =
-                    animatedHeights[index].value
-
+                val animatedFraction = animatedHeights[index].value
                 val barHeight = if (point.hasData) {
-                    maxOf(
-                        animatedFraction * chartHeight,
-                        stub
-                    )
+                    maxOf(animatedFraction * chartHeight, stub)
                 } else {
                     stub
                 }
@@ -444,37 +467,26 @@ private fun BarChart(
                         x = index * slot + (slot - barWidth) / 2,
                         y = chartHeight - barHeight
                     ),
-                    size = Size(
-                        width = barWidth,
-                        height = barHeight
-                    ),
-                    cornerRadius = CornerRadius(
-                        barWidth / 4
-                    )
+                    size = Size(width = barWidth, height = barHeight),
+                    cornerRadius = CornerRadius(barWidth / 4)
                 )
             }
 
-            // Garis target kalori.
             targetLine?.let { target ->
-                val y =
-                    chartHeight - (target / maxValue) * chartHeight
-
+                val y = chartHeight - (target / maxValue) * chartHeight
                 drawLine(
                     color = targetColor,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = 1.5.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(12f, 10f)
-                    )
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f))
                 )
             }
         }
 
         Spacer(Modifier.height(6.dp))
 
-        // Label grafik.
         Row(Modifier.fillMaxWidth()) {
             points.forEachIndexed { index, point ->
                 Box(
@@ -488,9 +500,7 @@ private fun BarChart(
                             color = labelColor,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.wrapContentWidth(
-                                unbounded = true
-                            )
+                            modifier = Modifier.wrapContentWidth(unbounded = true)
                         )
                     }
                 }
@@ -499,23 +509,19 @@ private fun BarChart(
     }
 }
 
-// =====================================================
-// PROYEKSI BUDGET BULANAN
-// =====================================================
-
 @Composable
 private fun ProjectionCard(projection: BudgetProjection?, message: String?) {
     val scheme = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = scheme.homeGreenSoft),
         border = BorderStroke(1.dp, scheme.nutriBorderColor),
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                "Proyeksi Budget Bulanan",
+                text = "Proyeksi Budget Bulanan",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.nutriDarkGreen
@@ -524,7 +530,7 @@ private fun ProjectionCard(projection: BudgetProjection?, message: String?) {
 
             if (projection == null) {
                 Text(
-                    message ?: "Data belum tersedia.",
+                    text = message ?: "Data belum tersedia.",
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.homeTextSecondary
                 )
@@ -533,10 +539,16 @@ private fun ProjectionCard(projection: BudgetProjection?, message: String?) {
 
             val difference = projection.projectedTotal - projection.monthlyBudget
             val accent = if (projection.isOverBudget) scheme.error else scheme.nutriButtonGreen
+            val safeDaysElapsed = projection.daysElapsed.coerceAtLeast(1)
+            val dailyRunRate = projection.spentSoFar / safeDaysElapsed
 
-            Text("Perkiraan total bulan ini", style = MaterialTheme.typography.labelMedium, color = scheme.homeTextSecondary)
             Text(
-                formatRupiah(projection.projectedTotal),
+                text = "Perkiraan total bulan ini",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.homeTextSecondary
+            )
+            Text(
+                text = formatRupiah(projection.projectedTotal),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = accent
@@ -544,16 +556,16 @@ private fun ProjectionCard(projection: BudgetProjection?, message: String?) {
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(
                 progress = { (projection.projectedTotal.toFloat() / projection.monthlyBudget).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
                 color = accent,
                 trackColor = scheme.homeGreenTrack,
                 strokeCap = StrokeCap.Round,
                 gapSize = 0.dp,
                 drawStopIndicator = {}
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
-                "Terpakai ${formatRupiah(projection.spentSoFar)} dari budget ${formatRupiah(projection.monthlyBudget)} " +
+                text = "Terpakai ${formatRupiah(projection.spentSoFar)} dari budget ${formatRupiah(projection.monthlyBudget)} " +
                         "(hari ke-${projection.daysElapsed} dari ${projection.daysInMonth})",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.homeTextSecondary
@@ -566,15 +578,84 @@ private fun ProjectionCard(projection: BudgetProjection?, message: String?) {
                     "Dengan pola sekarang, budget masih aman. Perkiraan sisa ${formatRupiah(abs(difference))}."
                 },
                 style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
                 color = scheme.nutriDarkGreen
             )
+
+            Spacer(Modifier.height(12.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(scheme.surface)
+                    .border(1.dp, scheme.nutriBorderColor, MaterialTheme.shapes.medium)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = scheme.nutriButtonGreen,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Cara Perhitungan Prediksi",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.nutriDarkGreen
+                    )
+                }
+
+                HorizontalDivider(color = scheme.nutriBorderColor.copy(alpha = 0.6f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Rata-rata per hari berjalan",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.homeTextSecondary
+                    )
+                    Text(
+                        text = "${formatRupiah(dailyRunRate)} / hari",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.nutriDarkGreen
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Rumus (${formatRupiah(dailyRunRate)} × ${projection.daysInMonth} hr)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.homeTextSecondary
+                    )
+                    Text(
+                        text = formatRupiah(projection.projectedTotal),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                }
+
+                if (projection.daysElapsed <= 3) {
+                    Text(
+                        text = "Catatan: Karena masih awal bulan (hari ke-${projection.daysElapsed}), estimasi dihitung dari rata-rata pengeluaran sejauh ini dan akan menyesuaikan otomatis setiap hari.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.homeTextSecondary
+                    )
+                }
+            }
         }
     }
 }
-
-// =====================================================
-// EMPTY STATE
-// =====================================================
 
 @Composable
 private fun EmptyCard(period: AnalyticsPeriod) {
@@ -587,9 +668,9 @@ private fun EmptyCard(period: AnalyticsPeriod) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(MaterialTheme.shapes.large)
             .background(scheme.homeGreenSoft)
-            .border(1.dp, scheme.nutriBorderColor, RoundedCornerShape(20.dp))
+            .border(1.dp, scheme.nutriBorderColor, MaterialTheme.shapes.large)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -611,16 +692,12 @@ private fun EmptyCard(period: AnalyticsPeriod) {
     }
 }
 
-// =====================================================
-// HELPER
-// =====================================================
-
 private fun formatNumber(value: Int): String =
-    NumberFormat.getNumberInstance(Locale.US).format(value)
-
-// =====================================================
-// PREVIEW (data contoh hanya untuk preview)
-// =====================================================
+    value.toString()
+        .reversed()
+        .chunked(3)
+        .joinToString(".")
+        .reversed()
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 1200)
 @Composable
@@ -634,9 +711,9 @@ private fun AnalyticsWeeklyPreview() {
             state = AnalyticsUiState(
                 isLoading = false,
                 period = AnalyticsPeriod.WEEKLY,
-                periodLabel = "16 Nov - 22 Nov 2026",
+                periodLabel = "9 Nov - 15 Nov 2026",
                 isEmpty = false,
-                calorieTarget = 1500,
+                calorieTarget = 1600,
                 totalCalories = 5970,
                 averageCaloriesPerDay = 1492,
                 totalSpending = 196_000,
@@ -645,23 +722,7 @@ private fun AnalyticsWeeklyPreview() {
                 daysWithData = 4,
                 calorieChart = labels.indices.map { ChartPoint(labels[it], kcal[it], has[it], it == 4) },
                 spendingChart = labels.indices.map { ChartPoint(labels[it], spend[it], has[it], it == 4) },
-                projection = BudgetProjection(1_200_000, 780_000, 1_190_000, false, 20, 30)
-            ),
-            onPeriodSelected = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 700)
-@Composable
-private fun AnalyticsEmptyPreview() {
-    NutriCentTheme {
-        AnalyticsBody(
-            state = AnalyticsUiState(
-                isLoading = false,
-                period = AnalyticsPeriod.DAILY,
-                periodLabel = "Jumat, 20 November 2026",
-                projectionMessage = "Belum ada pengeluaran bulan ini untuk dibuat proyeksi."
+                projection = BudgetProjection(1_200_000, 600_000, 1_125_000, false, 16, 30)
             ),
             onPeriodSelected = {}
         )
