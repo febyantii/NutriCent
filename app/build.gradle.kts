@@ -1,4 +1,3 @@
-
 import java.util.Properties
 
 plugins {
@@ -8,10 +7,6 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
-
-// =====================================
-// LOAD SUPABASE CONFIGURATION
-// =====================================
 
 val localProperties = Properties().apply {
     val localFile = rootProject.file("local.properties")
@@ -29,9 +24,14 @@ val supabaseUrl =
 val supabasePublishableKey =
     localProperties.getProperty("SUPABASE_PUBLISHABLE_KEY", "")
 
-// =====================================
-// ANDROID CONFIGURATION
-// =====================================
+val geminiApiKey =
+    localProperties.getProperty("GEMINI_API_KEY", "")
+
+val groqApiKey =
+    localProperties.getProperty("GROQ_API_KEY", "")
+
+val googleWebClientId =
+    localProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "")
 
 android {
     namespace = "com.nutricent.app"
@@ -63,6 +63,24 @@ android {
             "SUPABASE_PUBLISHABLE_KEY",
             "\"$supabasePublishableKey\""
         )
+
+        buildConfigField(
+            "String",
+            "GEMINI_API_KEY",
+            "\"$geminiApiKey\""
+        )
+
+        buildConfigField(
+            "String",
+            "GROQ_API_KEY",
+            "\"$groqApiKey\""
+        )
+
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"$googleWebClientId\""
+        )
     }
 
     buildTypes {
@@ -85,21 +103,12 @@ android {
     }
 }
 
-// =====================================
-// ROOM CONFIGURATION
-// =====================================
-
 room {
     schemaDirectory("$projectDir/schemas")
 }
 
-// =====================================
-// DEPENDENCIES
-// =====================================
-
 dependencies {
 
-    // COMPOSE
     implementation(platform(libs.androidx.compose.bom))
 
     implementation(libs.androidx.activity.compose)
@@ -109,33 +118,38 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
 
-    // ANDROID CORE
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
-    // NAVIGATION
     implementation("androidx.navigation:navigation-compose:2.8.9")
 
-    // VIEWMODEL
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
-    // MATERIAL ICONS
     implementation("androidx.compose.material:material-icons-extended")
 
-    // ROOM
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // SUPABASE
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
 
-    // KTOR
     implementation(libs.ktor.client.android)
 
-    // TESTING
+    val cameraxVersion = "1.4.2"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+
+    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
     testImplementation(libs.junit)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -143,15 +157,12 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
 
-    // DEBUG
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // JAVA DESUGARING
     coreLibraryDesugaring(
         "com.android.tools:desugar_jdk_libs:2.1.5"
     )
 
-    // WORKMANAGER
     implementation(libs.androidx.work.runtime)
 }

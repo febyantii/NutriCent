@@ -1,4 +1,3 @@
-
 package com.nutricent.app.ui.screens.journal
 
 import androidx.compose.foundation.BorderStroke
@@ -6,49 +5,87 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Fastfood
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.LunchDining
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import com.nutricent.app.ui.theme.homeNotificationRed
-
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-
 import androidx.lifecycle.viewmodel.compose.viewModel
-
 import com.nutricent.app.R
 import com.nutricent.app.model.FoodLog
 import com.nutricent.app.model.MealType
@@ -56,6 +93,7 @@ import com.nutricent.app.ui.components.AppBottomBar
 import com.nutricent.app.ui.components.BottomTab
 import com.nutricent.app.ui.components.ThemeSettingsMenu
 import com.nutricent.app.ui.theme.NutriCentTheme
+import com.nutricent.app.ui.theme.homeNotificationRed
 import com.nutricent.app.ui.theme.journalActionRed
 import com.nutricent.app.ui.theme.journalBorder
 import com.nutricent.app.ui.theme.journalDarkGreen
@@ -67,12 +105,11 @@ import com.nutricent.app.ui.theme.journalMint
 import com.nutricent.app.ui.theme.journalSubtitle
 import com.nutricent.app.ui.theme.journalText
 import com.nutricent.app.viewmodel.FoodLogViewModel
-
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 
-
-/** Journal screen intended to replace the repository's Journal placeholder. */
 @Composable
 fun JournalScreen(
     foodLogViewModel: FoodLogViewModel,
@@ -93,8 +130,12 @@ fun JournalScreen(
     val totalExpense = foodLogViewModel.totalSpent
     val calorieTarget = foodLogViewModel.userProfile.dailyCalorieTarget
 
+    LaunchedEffect(Unit) {
+        foodLogViewModel.onUserAuthenticated()
+        foodLogViewModel.selectDate(selectedDate)
+    }
+
     Scaffold(
-        // Tetap putih seperti desain jurnal sebelumnya.
         containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
@@ -121,12 +162,19 @@ fun JournalScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 12.dp,
-                bottom = 22.dp
+                bottom = 24.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                JournalHeader()
+                JournalHeader(
+                    selectedDate = selectedDate,
+                    onNotificationClick = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Belum ada notifikasi baru")
+                        }
+                    }
+                )
             }
 
             item {
@@ -134,28 +182,6 @@ fun JournalScreen(
                     selectedDate = selectedDate,
                     onDateSelected = foodLogViewModel::selectDate
                 )
-            }
-
-            if (foods.isEmpty()) {
-                item {
-                    JournalEmptyState()
-                }
-            } else {
-                MealType.values().forEach { mealType ->
-                    val meals = foodLogViewModel.foodsOf(mealType)
-
-                    if (meals.isNotEmpty()) {
-                        items(
-                            items = meals,
-                            key = { food -> "${mealType.name}_${food.id}" }
-                        ) { food ->
-                            JournalFoodCard(
-                                food = food,
-                                onManage = { selectedFood = food }
-                            )
-                        }
-                    }
-                }
             }
 
             item {
@@ -166,30 +192,56 @@ fun JournalScreen(
                     onAddManual = { showAddDialog = true }
                 )
             }
+
+            if (foods.isEmpty()) {
+                item {
+                    JournalEmptyState()
+                }
+            } else {
+                MealType.entries.forEach { mealType ->
+                    val meals = foodLogViewModel.foodsOf(mealType)
+
+                    if (meals.isNotEmpty()) {
+                        items(
+                            items = meals,
+                            key = { food -> "${mealType.name}_${food.id}" }
+                        ) { food ->
+                            JournalFoodCard(
+                                food = food,
+                                onManage = { selectedFood = food },
+                                onCardClick = { onNavigateToDetail(food.id) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
     if (showAddDialog) {
         JournalAddFoodDialog(
             onDismiss = { showAddDialog = false },
-            onSave = { mealType, name, calories, price ->
+            onSave = { mealType, name, calories, carbs, protein, fat, price, notes, isHomemade ->
                 foodLogViewModel.saveFood(
                     FoodLog(
                         id = -1,
                         name = name,
                         mealType = mealType,
                         calories = calories,
-                        carbs = 0,
-                        protein = 0,
-                        fat = 0,
+                        carbs = carbs,
+                        protein = protein,
+                        fat = fat,
                         price = price,
-                        notes = "",
+                        notes = notes,
                         date = selectedDate,
                         imageRes = R.drawable.ic_launcher_foreground,
-                        isHomemade = false
+                        isHomemade = isHomemade
                     )
                 )
                 showAddDialog = false
+                scope.launch {
+                    snackbarHostState.showSnackbar("Log makanan ditambahkan")
+                }
             }
         )
     }
@@ -197,71 +249,113 @@ fun JournalScreen(
     selectedFood?.let { food ->
         AlertDialog(
             onDismissRequest = { selectedFood = null },
+            shape = MaterialTheme.shapes.large,
+            containerColor = MaterialTheme.colorScheme.surface,
             title = {
-                Text(
-                    "Kelola Log",
-                    color = MaterialTheme.colorScheme.journalDarkGreen
-                )
-            },
-            text = {
-                Text(
-                    "Pilih tindakan untuk ${food.name}.",
-                    color = MaterialTheme.colorScheme.journalText
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        selectedFood = null
-                        onNavigateToDetail(food.id)
-                    }
-                ) {
+                Column {
                     Text(
-                        "Lihat Detail",
-                        color = MaterialTheme.colorScheme.journalGreen
+                        text = food.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
+                    )
+                    Text(
+                        text = "${displayMealName(food.mealType)} • ${formatJournalNumber(food.calories)} kcal • ${formatJournalRupiah(food.price)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.journalGray
                     )
                 }
             },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            foodLogViewModel.deleteFood(food.id)
-                            selectedFood = null
-
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    "Log makanan dihapus"
-                                )
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.journalMint.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable {
+                                selectedFood = null
+                                onNavigateToDetail(food.id)
                             }
-                        }
                     ) {
-                        Text(
-                            "Hapus",
-                            color = MaterialTheme.colorScheme.journalActionRed
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Visibility,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.journalGreen,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = "Lihat & Edit Detail",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.journalDarkGreen
+                            )
+                        }
                     }
 
-                    TextButton(
-                        onClick = { selectedFood = null }
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.journalActionRed.copy(alpha = 0.08f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable {
+                                foodLogViewModel.deleteFood(food.id)
+                                selectedFood = null
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Log makanan dihapus")
+                                }
+                            }
                     ) {
-                        Text(
-                            "Batal",
-                            color = MaterialTheme.colorScheme.journalGray
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.journalActionRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = "Hapus Catatan",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.journalActionRed
+                            )
+                        }
                     }
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surface
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { selectedFood = null }) {
+                    Text(
+                        text = "Tutup",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.journalGray
+                    )
+                }
+            }
         )
     }
 }
 
-
 @Composable
 private fun JournalHeader(
+    selectedDate: LocalDate,
     onNotificationClick: () -> Unit = {}
 ) {
+    val monthYearLabel = remember(selectedDate) {
+        val localeId = Locale.forLanguageTag("id-ID")
+        val month = selectedDate.month.getDisplayName(TextStyle.FULL, localeId)
+        "$month${selectedDate.year}"
+    }
+
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -274,17 +368,12 @@ private fun JournalHeader(
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.CenterStart,
                 modifier = Modifier
-                    .height(65.dp)
-                    .widthIn(max = 150.dp)
+                    .height(55.dp)
+                    .widthIn(max = 145.dp)
             )
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Ikon notifikasi sama seperti halaman Home.
-                IconButton(
-                    onClick = onNotificationClick
-                ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onNotificationClick) {
                     Box {
                         Icon(
                             imageVector = Icons.Default.Notifications,
@@ -302,43 +391,58 @@ private fun JournalHeader(
                     }
                 }
 
-                // Popup tema bersama dengan halaman Home.
                 ThemeSettingsMenu()
             }
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(14.dp))
 
         Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Jurnal Harian",
-                fontSize = 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.journalDarkGreen,
-                letterSpacing = (-0.7).sp
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Jurnal Harian",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.journalDarkGreen
+                )
 
-            Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.height(3.dp))
 
-            Text(
-                text = "⌁",
-                fontSize = 19.sp,
-                color = MaterialTheme.colorScheme.journalGreen
-            )
+                Text(
+                    text = "Lacak asupan nutrisi & pengeluaranmu",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.journalSubtitle
+                )
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.journalMint
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.journalGreen,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = monthYearLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
+                    )
+                }
+            }
         }
-
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            text = "Lacak asupan makanan dan pengeluaranmu setiap hari!",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.journalSubtitle
-        )
     }
 }
-
 
 @Composable
 private fun JournalDateSelector(
@@ -348,57 +452,64 @@ private fun JournalDateSelector(
     val weekStart = selectedDate.minusDays(
         (selectedDate.dayOfWeek.value - 1).toLong()
     )
-
+    val today = LocalDate.now()
     val days = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(27.dp)
-                .background(
-                    MaterialTheme.colorScheme.journalMint,
-                    CircleShape
-                )
-                .clickable {
-                    onDateSelected(selectedDate.minusWeeks(1))
-                },
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.journalMint)
+                .clickable { onDateSelected(selectedDate.minusWeeks(1)) },
             contentAlignment = Alignment.Center
         ) {
             Text(
-                "‹",
-                color = MaterialTheme.colorScheme.journalGreen,
-                fontSize = 22.sp
+                text = "‹",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.journalGreen
             )
         }
 
         days.forEachIndexed { index, day ->
             val date = weekStart.plusDays(index.toLong())
             val chosen = date == selectedDate
+            val isToday = date == today
 
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .clip(MaterialTheme.shapes.medium)
                     .background(
                         if (chosen) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.journalDateBackground
-                        },
-                        RoundedCornerShape(12.dp)
+                        }
                     )
-                    .clickable {
-                        onDateSelected(date)
-                    }
+                    .then(
+                        if (isToday && !chosen) {
+                            Modifier.border(
+                                1.dp,
+                                MaterialTheme.colorScheme.journalGreen,
+                                MaterialTheme.shapes.medium
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clickable { onDateSelected(date) }
                     .padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = day,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (chosen || isToday) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (chosen) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -406,12 +517,11 @@ private fun JournalDateSelector(
                     }
                 )
 
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Text(
                     text = date.dayOfMonth.toString(),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelLarge,
                     color = if (chosen) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
@@ -419,16 +529,16 @@ private fun JournalDateSelector(
                     }
                 )
 
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Box(
                     Modifier
                         .size(4.dp)
                         .background(
-                            if (chosen) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                androidx.compose.ui.graphics.Color.Transparent
+                            when {
+                                chosen -> MaterialTheme.colorScheme.onPrimary
+                                isToday -> MaterialTheme.colorScheme.journalGreen
+                                else -> Color.Transparent
                             },
                             CircleShape
                         )
@@ -438,182 +548,20 @@ private fun JournalDateSelector(
 
         Box(
             modifier = Modifier
-                .size(27.dp)
-                .background(
-                    MaterialTheme.colorScheme.journalMint,
-                    CircleShape
-                )
-                .clickable {
-                    onDateSelected(selectedDate.plusWeeks(1))
-                },
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.journalMint)
+                .clickable { onDateSelected(selectedDate.plusWeeks(1)) },
             contentAlignment = Alignment.Center
         ) {
             Text(
-                "›",
-                color = MaterialTheme.colorScheme.journalGreen,
-                fontSize = 22.sp
+                text = "›",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.journalGreen
             )
         }
     }
 }
-
-
-@Composable
-private fun JournalFoodCard(
-    food: FoodLog,
-    onManage: () -> Unit
-) {
-    var expanded by remember(food.id) { mutableStateOf(true) }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.journalBorder,
-                RoundedCornerShape(17.dp)
-            ),
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 1.dp
-        )
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        expanded = !expanded
-                    },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = mealIcon(food.mealType),
-                    fontSize = 17.sp,
-                    color = MaterialTheme.colorScheme.journalGreen
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    text = displayMealName(food.mealType),
-                    modifier = Modifier.weight(1f),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.journalText
-                )
-
-                Text(
-                    "${food.calories} kcal",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.journalDarkGreen
-                )
-
-                Text(
-                    " • ",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.journalBorder
-                )
-
-                Text(
-                    formatJournalRupiah(food.price),
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.journalDarkGreen
-                )
-
-                Spacer(Modifier.width(5.dp))
-
-                Text(
-                    if (expanded) "⌃" else "⌄",
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.journalGray
-                )
-            }
-
-            if (expanded) {
-                Spacer(Modifier.height(11.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(id = food.imageRes),
-                        contentDescription = food.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(65.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                MaterialTheme.colorScheme.journalMint
-                            )
-                    )
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = food.name,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.journalText
-                        )
-
-                        Spacer(Modifier.height(4.dp))
-
-                        Text(
-                            text = food.notes.ifBlank {
-                                "Catatan konsumsi harian"
-                            },
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.journalGray
-                        )
-
-                        Spacer(Modifier.height(8.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            JournalFoodTag("${food.calories} kcal")
-                            JournalFoodTag(formatJournalRupiah(food.price))
-                        }
-                    }
-
-                    Text(
-                        text = "⋮",
-                        modifier = Modifier.clickable {
-                            onManage()
-                        },
-                        fontSize = 22.sp,
-                        color = MaterialTheme.colorScheme.journalMenuIcon
-                    )
-                }
-            }
-        }
-    }
-}
-
-
-@Composable
-private fun JournalFoodTag(text: String) {
-    Text(
-        text = "◆  $text",
-        modifier = Modifier
-            .background(
-                MaterialTheme.colorScheme.journalMint,
-                RoundedCornerShape(20.dp)
-            )
-            .padding(
-                horizontal = 8.dp,
-                vertical = 5.dp
-            ),
-        fontSize = 9.sp,
-        color = MaterialTheme.colorScheme.journalDarkGreen
-    )
-}
-
 
 @Composable
 private fun JournalSummary(
@@ -622,276 +570,659 @@ private fun JournalSummary(
     expense: Int,
     onAddManual: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                1.dp,
-                MaterialTheme.colorScheme.journalBorder,
-                RoundedCornerShape(17.dp)
-            )
-            .background(
-                MaterialTheme.colorScheme.surface,
-                RoundedCornerShape(17.dp)
-            )
-            .padding(16.dp)
+    val progress = (calories.toFloat() / calorieTarget.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val percentage = (progress * 100).toInt()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.journalBorder),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "♨",
-                        color = MaterialTheme.colorScheme.journalGreen,
-                        fontSize = 21.sp
-                    )
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .background(MaterialTheme.colorScheme.journalMint, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.journalGreen,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
 
-                    Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(8.dp))
 
-                    Text(
-                        "Total Kalori",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.journalGray
-                    )
+                        Text(
+                            text = "Total Kalori",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.journalGray
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = formatJournalNumber(calories),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.journalDarkGreen
+                        )
+
+                        Text(
+                            text = " / ${formatJournalNumber(calorieTarget)} kcal",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.journalGray,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                    }
                 }
-
-                Spacer(Modifier.height(7.dp))
-
-                Row(
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        formatJournalNumber(calories),
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.journalDarkGreen
-                    )
-
-                    Text(
-                        " /${formatJournalNumber(calorieTarget)} kcal",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.journalGray
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
 
                 Box(
                     Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                        .background(
-                            MaterialTheme.colorScheme.journalMint,
-                            CircleShape
+                        .padding(horizontal = 12.dp)
+                        .width(1.dp)
+                        .height(54.dp)
+                        .background(MaterialTheme.colorScheme.journalBorder)
+                )
+
+                Column(Modifier.weight(0.9f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .background(MaterialTheme.colorScheme.journalMint, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Payments,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.journalGreen,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
+                        Text(
+                            text = "Pengeluaran",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.journalGray
                         )
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(
-                                (
-                                        calories.toFloat() /
-                                                calorieTarget.coerceAtLeast(1)
-                                        ).coerceIn(0f, 1f)
-                            )
-                            .fillMaxHeight()
-                            .background(
-                                MaterialTheme.colorScheme.journalGreen,
-                                CircleShape
-                            )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Text(
+                        text = formatJournalRupiah(expense),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
                     )
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Progres Harian",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.journalGray
+                )
+                Text(
+                    text = "$percentage%",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.journalGreen
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
 
             Box(
                 Modifier
-                    .width(1.dp)
-                    .height(72.dp)
-                    .background(
-                        MaterialTheme.colorScheme.journalBorder
-                    )
-            )
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(Modifier.weight(0.85f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "▣",
-                        color = MaterialTheme.colorScheme.journalGreen,
-                        fontSize = 20.sp
-                    )
-
-                    Spacer(Modifier.width(7.dp))
-
-                    Text(
-                        "Total Pengeluaran",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.journalGray
-                    )
-                }
-
-                Spacer(Modifier.height(9.dp))
-
-                Text(
-                    formatJournalRupiah(expense),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.journalDarkGreen
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(MaterialTheme.colorScheme.journalMint, CircleShape)
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.journalGreen, CircleShape)
                 )
             }
-        }
 
-        Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
 
-        OutlinedButton(
-            onClick = onAddManual,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(43.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.journalGreen
-            ),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.journalDarkGreen
-            ),
-            contentPadding = PaddingValues(8.dp)
-        ) {
-            Text(
-                "+  Add Manual",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+            Button(
+                onClick = onAddManual,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.journalGreen,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "Tambah Catatan Manual",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
         }
     }
 }
 
+@Composable
+private fun JournalFoodCard(
+    food: FoodLog,
+    onManage: () -> Unit,
+    onCardClick: () -> Unit
+) {
+    var expanded by remember(food.id) { mutableStateOf(true) }
 
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.journalBorder),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(MaterialTheme.colorScheme.journalMint, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = mealVectorIcon(food.mealType),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.journalGreen,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(10.dp))
+
+                Text(
+                    text = displayMealName(food.mealType),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.journalDarkGreen
+                )
+
+                Text(
+                    text = "${formatJournalNumber(food.calories)} kcal",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.journalGreen
+                )
+
+                Text(
+                    text = " • ",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.journalGray
+                )
+
+                Text(
+                    text = formatJournalRupiah(food.price),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.journalDarkGreen
+                )
+
+                Spacer(Modifier.width(4.dp))
+
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.journalGray,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            if (expanded) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.journalBorder.copy(alpha = 0.6f))
+                Spacer(Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCardClick() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = food.imageRes),
+                        contentDescription = food.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.journalMint)
+                    )
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = food.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.journalText
+                        )
+
+                        Spacer(Modifier.height(3.dp))
+
+                        Text(
+                            text = food.notes.ifBlank { "Catatan konsumsi harian" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.journalGray,
+                            maxLines = 1
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            JournalFoodTag("${formatJournalNumber(food.calories)} kcal")
+                            JournalFoodTag(formatJournalRupiah(food.price))
+                            if (food.isHomemade) {
+                                JournalFoodTag("Homemade")
+                            }
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onManage,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Kelola",
+                            tint = MaterialTheme.colorScheme.journalMenuIcon
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JournalFoodTag(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .background(
+                MaterialTheme.colorScheme.journalMint,
+                CircleShape
+            )
+            .padding(horizontal = 9.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.journalDarkGreen
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JournalAddFoodDialog(
     onDismiss: () -> Unit,
-    onSave: (MealType, String, Int, Int) -> Unit
+    onSave: (MealType, String, Int, Int, Int, Int, Int, String, Boolean) -> Unit
 ) {
-    var category by remember { mutableStateOf("Camilan") }
+    var selectedMealType by remember { mutableStateOf(MealType.LUNCH) }
     var name by remember { mutableStateOf("") }
     var calories by remember { mutableStateOf("") }
+    var carbs by remember { mutableStateOf("") }
+    var protein by remember { mutableStateOf("") }
+    var fat by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var isHomemade by remember { mutableStateOf(false) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.journalGreen,
+        focusedLabelColor = MaterialTheme.colorScheme.journalGreen,
+        cursorColor = MaterialTheme.colorScheme.journalGreen
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surface,
         title = {
-            Text(
-                "Tambah Log",
-                color = MaterialTheme.colorScheme.journalDarkGreen,
-                fontWeight = FontWeight.Bold
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(MaterialTheme.colorScheme.journalMint, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EditNote,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.journalGreen,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column {
+                    Text(
+                        text = "Tambah Log Makanan",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
+                    )
+                    Text(
+                        text = "Catat asupan & pengeluaran harian",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.journalGray
+                    )
+                }
+            }
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = {
-                        Text("Kategori: Sarapan/Makan Siang/Makan Malam/Camilan")
-                    },
-                    singleLine = true
+                Text(
+                    text = "Waktu Makan",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.journalDarkGreen
                 )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    MealType.entries.forEach { mealType ->
+                        val selected = selectedMealType == mealType
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedMealType = mealType },
+                            label = {
+                                Text(
+                                    text = displayMealName(mealType),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.journalGreen,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = MaterialTheme.colorScheme.journalDateBackground,
+                                labelColor = MaterialTheme.colorScheme.journalText
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = MaterialTheme.colorScheme.journalBorder,
+                                selectedBorderColor = MaterialTheme.colorScheme.journalGreen
+                            )
+                        )
+                    }
+                }
 
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama makanan") },
-                    singleLine = true
+                    label = { Text("Nama Makanan", style = MaterialTheme.typography.labelMedium) },
+                    placeholder = { Text("Contoh: Nasi Ayam Bakar", style = MaterialTheme.typography.bodyMedium) },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedTextField(
-                    value = calories,
-                    onValueChange = {
-                        calories = it.filter(Char::isDigit)
-                    },
-                    label = { Text("Kalori (kcal)") },
-                    singleLine = true
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = calories,
+                        onValueChange = { calories = it.filter(Char::isDigit) },
+                        label = { Text("Kalori (kcal)", style = MaterialTheme.typography.labelSmall) },
+                        placeholder = { Text("450", style = MaterialTheme.typography.bodyMedium) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = { price = it.filter(Char::isDigit) },
+                        label = { Text("Harga (Rp)", style = MaterialTheme.typography.labelSmall) },
+                        placeholder = { Text("20000", style = MaterialTheme.typography.bodyMedium) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = carbs,
+                        onValueChange = { carbs = it.filter(Char::isDigit) },
+                        label = { Text("Karbo (g)", style = MaterialTheme.typography.labelSmall) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = protein,
+                        onValueChange = { protein = it.filter(Char::isDigit) },
+                        label = { Text("Protein (g)", style = MaterialTheme.typography.labelSmall) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = fat,
+                        onValueChange = { fat = it.filter(Char::isDigit) },
+                        label = { Text("Lemak (g)", style = MaterialTheme.typography.labelSmall) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
+                        colors = fieldColors,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.journalMint.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Masakan Rumah (Homemade)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.journalDarkGreen
+                            )
+                            Text(
+                                text = if (isHomemade) "Masak sendiri" else "Beli di luar",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.journalGray
+                            )
+                        }
+                        Switch(
+                            checked = isHomemade,
+                            onCheckedChange = { isHomemade = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.journalGreen
+                            )
+                        )
+                    }
+                }
 
                 OutlinedTextField(
-                    value = price,
-                    onValueChange = {
-                        price = it.filter(Char::isDigit)
-                    },
-                    label = { Text("Harga (Rupiah)") },
-                    singleLine = true
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Catatan (Opsional)", style = MaterialTheme.typography.labelMedium) },
+                    placeholder = { Text("Contoh: Tanpa sambal, porsi sedang", style = MaterialTheme.typography.bodyMedium) },
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     if (name.isNotBlank()) {
                         onSave(
-                            parseMealType(category),
+                            selectedMealType,
                             name.trim(),
                             calories.toIntOrNull() ?: 0,
-                            price.toIntOrNull() ?: 0
+                            carbs.toIntOrNull() ?: 0,
+                            protein.toIntOrNull() ?: 0,
+                            fat.toIntOrNull() ?: 0,
+                            price.toIntOrNull() ?: 0,
+                            notes.trim(),
+                            isHomemade
                         )
                     }
-                }
+                },
+                enabled = name.isNotBlank(),
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.journalGreen,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
             ) {
                 Text(
-                    "Simpan",
-                    color = MaterialTheme.colorScheme.journalGreen
+                    text = "Simpan",
+                    style = MaterialTheme.typography.labelLarge
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    "Batal",
-                    color = MaterialTheme.colorScheme.journalGray
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.journalBorder),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.journalGray
                 )
+            ) {
+                Text("Batal", style = MaterialTheme.typography.labelLarge)
             }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
+        }
     )
 }
 
-
 @Composable
 private fun JournalEmptyState() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 25.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.journalMint.copy(alpha = 0.45f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.journalBorder)
     ) {
-        Text("🍃", fontSize = 38.sp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .background(MaterialTheme.colorScheme.surface, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RestaurantMenu,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.journalGreen,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
 
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
-        Text(
-            "Belum ada catatan makanan",
-            color = MaterialTheme.colorScheme.journalDarkGreen,
-            fontWeight = FontWeight.Bold
-        )
+            Text(
+                text = "Belum ada catatan makanan",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.journalDarkGreen,
+                textAlign = TextAlign.Center
+            )
 
-        Text(
-            "Tambah log untuk tanggal yang dipilih.",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.journalGray
-        )
+            Spacer(Modifier.height(4.dp))
+
+            Text(
+                text = "Tekan tombol + di bawah untuk scan makanan atau Tambah Catatan Manual di atas.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.journalGray,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
-
 
 private fun displayMealName(mealType: MealType): String {
     return if (mealType == MealType.SNACK) {
@@ -901,32 +1232,18 @@ private fun displayMealName(mealType: MealType): String {
     }
 }
 
-
-private fun mealIcon(mealType: MealType): String {
+private fun mealVectorIcon(mealType: MealType): ImageVector {
     return when (mealType) {
-        MealType.BREAKFAST -> "☼"
-        MealType.LUNCH -> "♜"
-        MealType.DINNER -> "◕"
-        MealType.SNACK -> "▣"
+        MealType.BREAKFAST -> Icons.Default.WbSunny
+        MealType.LUNCH -> Icons.Default.LunchDining
+        MealType.DINNER -> Icons.Default.NightsStay
+        MealType.SNACK -> Icons.Default.Fastfood
     }
 }
-
-
-private fun parseMealType(value: String): MealType {
-    return when (value.trim().lowercase()) {
-        "sarapan" -> MealType.BREAKFAST
-        "makan siang" -> MealType.LUNCH
-        "makan malam" -> MealType.DINNER
-        "cemilan", "camilan", "snack" -> MealType.SNACK
-        else -> MealType.SNACK
-    }
-}
-
 
 private fun formatJournalRupiah(amount: Int): String {
     return "Rp${formatJournalNumber(amount)}"
 }
-
 
 private fun formatJournalNumber(number: Int): String {
     return number.toString()
@@ -935,7 +1252,6 @@ private fun formatJournalNumber(number: Int): String {
         .joinToString(".")
         .reversed()
 }
-
 
 @Preview(
     name = "NutriCent - Journal Screen",
@@ -955,4 +1271,3 @@ private fun JournalScreenPreview() {
         )
     }
 }
-

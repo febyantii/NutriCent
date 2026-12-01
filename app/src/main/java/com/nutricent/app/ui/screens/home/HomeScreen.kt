@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -32,7 +31,6 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +70,7 @@ import com.nutricent.app.R
 import com.nutricent.app.model.MealType
 import com.nutricent.app.ui.components.AppBottomBar
 import com.nutricent.app.ui.components.BottomTab
+import com.nutricent.app.ui.components.ThemeSettingsMenu
 import com.nutricent.app.ui.theme.NutriCentTheme
 import com.nutricent.app.ui.theme.breakfastBackground
 import com.nutricent.app.ui.theme.breakfastBorder
@@ -98,13 +97,7 @@ import com.nutricent.app.viewmodel.HomeUiState
 import com.nutricent.app.viewmodel.HomeViewModel
 import com.nutricent.app.viewmodel.MealSummary
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.abs
-
-// =====================================================
-// ENTRY POINT (dipanggil dari AppNavHost)
-// =====================================================
 
 @Composable
 fun HomeScreen(
@@ -182,9 +175,11 @@ private fun HomeScreenContent(
                 modifier = Modifier.padding(padding),
                 state = state,
                 onKaloriClick = onNavigateToJournal,
-                onBudgetClick = comingSoon,
-                onNotificationClick = comingSoon,
-                onSettingsClick = comingSoon,
+                onBudgetClick = onNavigateToAnalytics,
+                onProfileClick = onNavigateToProfile,
+                onNotificationClick = {
+                    scope.launch { snackbarHostState.showSnackbar("Belum ada notifikasi baru") }
+                },
                 onSeeAll = onNavigateToJournal,
                 onScan = onNavigateToScanner
             )
@@ -192,18 +187,14 @@ private fun HomeScreenContent(
     }
 }
 
-// =====================================================
-// ISI HOME (tanpa ViewModel, supaya bisa di-Preview)
-// =====================================================
-
 @Composable
 private fun HomeBody(
     modifier: Modifier = Modifier,
     state: HomeUiState,
     onKaloriClick: () -> Unit,
     onBudgetClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onNotificationClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     onSeeAll: () -> Unit,
     onScan: () -> Unit
 ) {
@@ -212,11 +203,15 @@ private fun HomeBody(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 16.dp, bottom = 24.dp),
+            .padding(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        HomeTopBar(onNotificationClick, onSettingsClick)
-        GreetingRow(state.userName, state.dateLabel)
+        HomeTopBar(onNotificationClick = onNotificationClick)
+        GreetingRow(
+            userName = state.userName,
+            dateLabel = state.dateLabel,
+            onAvatarClick = onProfileClick
+        )
 
         if (!state.hasProfile) {
             InfoCard("Profil belum lengkap. Atur target kalori dan budget supaya ringkasan Home bisa dihitung.")
@@ -245,12 +240,8 @@ private fun HomeBody(
     }
 }
 
-// =====================================================
-// TOP BAR & GREETING
-// =====================================================
-
 @Composable
-private fun HomeTopBar(onNotificationClick: () -> Unit, onSettingsClick: () -> Unit) {
+private fun HomeTopBar(onNotificationClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -262,12 +253,18 @@ private fun HomeTopBar(onNotificationClick: () -> Unit, onSettingsClick: () -> U
             contentDescription = "Logo NutriCent",
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
-            modifier = Modifier.height(32.dp).widthIn(max = 150.dp)
+            modifier = Modifier
+                .height(55.dp)
+                .widthIn(max = 145.dp)
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNotificationClick) {
                 Box {
-                    Icon(Icons.Default.Notifications, "Notifikasi", tint = scheme.nutriDarkGreen)
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = "Notifikasi",
+                        tint = scheme.nutriDarkGreen
+                    )
                     Box(
                         Modifier
                             .size(8.dp)
@@ -277,30 +274,42 @@ private fun HomeTopBar(onNotificationClick: () -> Unit, onSettingsClick: () -> U
                     )
                 }
             }
-            IconButton(onClick = onSettingsClick) {
-                Icon(Icons.Default.Settings, "Pengaturan", tint = scheme.nutriDarkGreen)
-            }
+            ThemeSettingsMenu()
         }
     }
 }
 
 @Composable
-private fun GreetingRow(userName: String, dateLabel: String) {
+private fun GreetingRow(
+    userName: String,
+    dateLabel: String,
+    onAvatarClick: () -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onAvatarClick)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
-            modifier = Modifier.size(52.dp).clip(CircleShape).background(scheme.homeGreenTrack),
+            modifier = Modifier
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(scheme.homeGreenTrack),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = userName.firstOrNull()?.uppercase() ?: "N",
+                text = userName.firstOrNull()?.uppercase() ?: "U",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.nutriDarkGreen
             )
         }
         Spacer(Modifier.width(12.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = if (userName.isBlank()) "Hai!" else "Hai, $userName!",
                 style = MaterialTheme.typography.titleLarge,
@@ -308,10 +317,14 @@ private fun GreetingRow(userName: String, dateLabel: String) {
                 color = scheme.nutriDarkGreen
             )
             if (dateLabel.isNotBlank()) {
-                Text(dateLabel, style = MaterialTheme.typography.bodySmall, color = scheme.homeTextSecondary)
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.homeTextSecondary
+                )
             }
             Text(
-                "Yuk, jaga kesehatan dan keuanganmu hari ini!",
+                text = "Yuk, jaga kesehatan dan keuanganmu hari ini!",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.homeTextSecondary
             )
@@ -319,17 +332,13 @@ private fun GreetingRow(userName: String, dateLabel: String) {
     }
 }
 
-// =====================================================
-// CARD DASAR
-// =====================================================
-
 @Composable
 private fun SoftCard(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = scheme.homeGreenSoft),
         border = BorderStroke(1.dp, scheme.nutriBorderColor),
         elevation = CardDefaults.cardElevation(0.dp)
@@ -370,15 +379,11 @@ private fun InfoCard(message: String) {
         color = scheme.nutriDarkGreen,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(scheme.homeRecommendationYellow)
             .padding(12.dp)
     )
 }
-
-// =====================================================
-// KALORI
-// =====================================================
 
 @Composable
 private fun KaloriCard(consumed: Int, target: Int?, remaining: Int?, onClick: () -> Unit) {
@@ -460,10 +465,6 @@ private fun LegendDot(color: Color, value: String, label: String) {
     }
 }
 
-// =====================================================
-// BUDGET
-// =====================================================
-
 @Composable
 private fun BudgetCard(
     todaySpending: Int,
@@ -497,7 +498,7 @@ private fun BudgetCard(
             val percent = monthSpending * 100 / monthlyBudget
             LinearProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)),
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
                 color = if (remaining < 0) scheme.error else scheme.nutriButtonGreen,
                 trackColor = scheme.homeGreenTrack,
                 strokeCap = StrokeCap.Round,
@@ -528,10 +529,6 @@ private fun BudgetCard(
         }
     }
 }
-
-// =====================================================
-// MENU HARI INI (ringkasan makanan yang sudah dicatat hari ini)
-// =====================================================
 
 private data class MealPalette(val label: String, val background: Color, val border: Color, val chip: Color)
 
@@ -610,18 +607,16 @@ private fun MealCard(meal: MealSummary, onClick: () -> Unit, onScan: () -> Unit)
 
     Column(
         modifier = Modifier
-            .width(100.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .width(104.dp)
+            .clip(MaterialTheme.shapes.medium)
             .background(palette.background)
-            .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+            .border(1.dp, palette.border, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 6.dp),
+            .padding(vertical = 10.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Foto makanan: Entity hanya punya imageUrl, jadi sementara pakai ikon.
-        // Kalau project sudah memakai Coil, ganti dengan AsyncImage(imageUrl).
         Box(
-            Modifier.size(64.dp).clip(CircleShape).background(scheme.background.copy(alpha = 0.7f)),
+            Modifier.size(58.dp).clip(CircleShape).background(scheme.background.copy(alpha = 0.7f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(Icons.Default.Restaurant, null, tint = scheme.nutriDarkGreen.copy(alpha = 0.6f))
@@ -647,7 +642,7 @@ private fun MealCard(meal: MealSummary, onClick: () -> Unit, onScan: () -> Unit)
             style = MaterialTheme.typography.labelSmall,
             color = scheme.nutriDarkGreen,
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(CircleShape)
                 .background(palette.chip)
                 .padding(horizontal = 8.dp, vertical = 2.dp)
         )
@@ -661,10 +656,6 @@ private fun MealCard(meal: MealSummary, onClick: () -> Unit, onScan: () -> Unit)
         }
     }
 }
-
-// =====================================================
-// REKOMENDASI
-// =====================================================
 
 @Composable
 private fun RekomendasiSection(text: String) {
@@ -688,9 +679,9 @@ private fun RekomendasiSection(text: String) {
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(scheme.homeGreenSoft)
-                    .border(1.dp, scheme.nutriBorderColor, RoundedCornerShape(16.dp))
+                    .border(1.dp, scheme.nutriBorderColor, MaterialTheme.shapes.medium)
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -720,16 +711,12 @@ private fun RekomendasiSection(text: String) {
     }
 }
 
-// =====================================================
-// HELPER
-// =====================================================
-
 private fun formatNumber(value: Int): String =
-    NumberFormat.getNumberInstance(Locale.US).format(value)
-
-// =====================================================
-// PREVIEW (data contoh hanya untuk preview)
-// =====================================================
+    value.toString()
+        .reversed()
+        .chunked(3)
+        .joinToString(".")
+        .reversed()
 
 @Preview(showBackground = true, widthDp = 390, heightDp = 900)
 @Composable
@@ -738,16 +725,16 @@ private fun HomeBodyPreview() {
         HomeBody(
             state = HomeUiState(
                 isLoading = false,
-                dateLabel = "Jumat, 20 November 2026",
+                dateLabel = "Senin, 10 November 2026",
                 hasProfile = true,
-                userName = "Feby",
+                userName = "Alex",
                 consumedCalories = 1100,
                 calorieTarget = 1500,
                 remainingCalories = 400,
-                todaySpending = 26_000,
+                todaySpending = 25_000,
                 monthlyBudget = 1_200_000,
-                monthSpending = 780_000,
-                remainingBudget = 420_000,
+                monthSpending = 600_000,
+                remainingBudget = 600_000,
                 meals = listOf(
                     MealSummary(MealType.BREAKFAST, listOf("Oatmeal Pisang"), 350),
                     MealSummary(MealType.LUNCH, listOf("Nasi Ayam Bakar", "Es Teh"), 520),
@@ -757,26 +744,12 @@ private fun HomeBodyPreview() {
                 totalFoodCount = 4,
                 recommendation = "Jaga asupan protein kamu! Bisa bantu kenyang lebih lama dan menjaga massa otot."
             ),
-            onKaloriClick = {}, onBudgetClick = {}, onNotificationClick = {},
-            onSettingsClick = {}, onSeeAll = {}, onScan = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 900)
-@Composable
-private fun HomeBodyEmptyPreview() {
-    NutriCentTheme {
-        HomeBody(
-            state = HomeUiState(
-                isLoading = false,
-                dateLabel = "Jumat, 20 November 2026",
-                meals = listOf(MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER, MealType.SNACK)
-                    .map { MealSummary(it, emptyList(), 0) },
-                recommendation = "Atur target kalori di profil kamu supaya pemantauan asupan lebih akurat."
-            ),
-            onKaloriClick = {}, onBudgetClick = {}, onNotificationClick = {},
-            onSettingsClick = {}, onSeeAll = {}, onScan = {}
+            onKaloriClick = {},
+            onBudgetClick = {},
+            onProfileClick = {},
+            onNotificationClick = {},
+            onSeeAll = {},
+            onScan = {}
         )
     }
 }

@@ -1,6 +1,7 @@
 package com.nutricent.app.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
@@ -9,31 +10,28 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-
-import com.nutricent.app.data.DummyData
-
+import com.nutricent.app.ui.screens.Analystics.AnalyticsScreen
 import com.nutricent.app.ui.screens.detail.DetailScreen
+import com.nutricent.app.ui.screens.detail.ScanResultDetailScreen
 import com.nutricent.app.ui.screens.home.HomeScreen
 import com.nutricent.app.ui.screens.journal.JournalScreen
 import com.nutricent.app.ui.screens.login.LoginScreen
 import com.nutricent.app.ui.screens.profile.ProfileScreen
+import com.nutricent.app.ui.screens.profile.WeightHistoryScreen
 import com.nutricent.app.ui.screens.register.RegisterScreen
 import com.nutricent.app.ui.screens.scanner.ScannerScreen
-import com.nutricent.app.ui.screens.profile.WeightHistoryScreen
-
-// Analytics Screen
-import com.nutricent.app.ui.screens.Analystics.AnalyticsScreen
-
-// ViewModels
 import com.nutricent.app.viewmodel.AnalyticsViewModel
 import com.nutricent.app.viewmodel.FoodLogViewModel
 import com.nutricent.app.viewmodel.HomeViewModel
 import com.nutricent.app.viewmodel.ProfileViewModel
+import com.nutricent.app.viewmodel.ScannerViewModel
 import com.nutricent.app.viewmodel.WeightHistoryViewModel
 
-// ==========================================
-// TOP LEVEL NAVIGATION
-// ==========================================
+private object NavigationConfig {
+    const val SCAN_RESULT_FOOD_ID = -2
+    const val INVALID_FOOD_ID = -1
+    const val EMPTY_EMAIL = ""
+}
 
 fun NavController.navigateTopLevel(route: String) {
     navigate(route) {
@@ -45,101 +43,71 @@ fun NavController.navigateTopLevel(route: String) {
     }
 }
 
-// ==========================================
-// APP NAV HOST
-// ==========================================
+private fun NavController.navigateToHomeClearingAuth(popUpRoute: String) {
+    navigate(Screen.Home.route) {
+        popUpTo(popUpRoute) {
+            inclusive = true
+        }
+        launchSingleTop = true
+    }
+}
+
+private fun FoodLogViewModel.refreshSelectedJournal() {
+    onUserAuthenticated()
+    selectDate(selectedDate)
+}
 
 @Composable
 fun AppNavHost(
     navController: NavHostController = rememberNavController()
 ) {
-
-    // Shared ViewModel untuk Home, Journal, dan Detail.
     val foodLogViewModel: FoodLogViewModel = viewModel()
-
-    // ViewModel khusus Profile.
     val profileViewModel: ProfileViewModel = viewModel()
-
-    // ViewModel khusus Weight History.
     val weightHistoryViewModel: WeightHistoryViewModel = viewModel()
+    val scannerViewModel: ScannerViewModel = viewModel()
 
     NavHost(
         navController = navController,
         startDestination = Screen.Login.route
     ) {
-
-        // ======================================
-        // LOGIN
-        // ======================================
-
         composable(Screen.Login.route) {
-
             LoginScreen(
                 onNavigateToRegister = { email ->
-
                     navController.navigate(
                         Screen.Register.createRoute(email)
                     )
                 },
-
                 onAuthSuccess = {
-
                     foodLogViewModel.onUserAuthenticated()
-
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Login.route) {
-                            inclusive = true
-                        }
-
-                        launchSingleTop = true
-                    }
+                    navController.navigateToHomeClearingAuth(Screen.Login.route)
                 }
             )
         }
-
-        // ======================================
-        // REGISTER
-        // ======================================
 
         composable(
             route = Screen.Register.route,
             arguments = listOf(
                 navArgument(Screen.Register.ARG_EMAIL) {
                     type = NavType.StringType
-                    defaultValue = ""
+                    defaultValue = NavigationConfig.EMPTY_EMAIL
                 }
             )
         ) { backStackEntry ->
-
             val initialEmail = backStackEntry.arguments
                 ?.getString(Screen.Register.ARG_EMAIL)
                 .orEmpty()
 
             RegisterScreen(
                 initialEmail = initialEmail,
-
                 onBack = {
                     navController.popBackStack()
                 },
-
                 onRegistrationSuccess = {
-
                     foodLogViewModel.onUserAuthenticated()
-
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Login.route) {
-                            inclusive = true
-                        }
-
-                        launchSingleTop = true
-                    }
+                    navController.navigateToHomeClearingAuth(Screen.Login.route)
                 }
             )
         }
-
-        // ======================================
-        // HOME
-        // ======================================
 
         composable(Screen.Home.route) {
             val homeViewModel: HomeViewModel = viewModel()
@@ -164,11 +132,11 @@ fun AppNavHost(
             )
         }
 
-        // ======================================
-        // JOURNAL
-        // ======================================
-
         composable(Screen.Journal.route) {
+            LaunchedEffect(foodLogViewModel) {
+                foodLogViewModel.refreshSelectedJournal()
+            }
+
             JournalScreen(
                 foodLogViewModel = foodLogViewModel,
                 onNavigateToHome = {
@@ -189,67 +157,55 @@ fun AppNavHost(
             )
         }
 
-        // ======================================
-        // ANALYTICS
-        // ======================================
-
         composable(Screen.Analytics.route) {
-
             val analyticsViewModel: AnalyticsViewModel = viewModel()
 
             AnalyticsScreen(
                 analyticsViewModel = analyticsViewModel,
-
                 onNavigateToHome = {
                     navController.navigateTopLevel(Screen.Home.route)
                 },
-
                 onNavigateToJournal = {
                     navController.navigateTopLevel(Screen.Journal.route)
                 },
-
                 onNavigateToScanner = {
                     navController.navigate(Screen.Scanner.route)
                 },
-
                 onNavigateToProfile = {
                     navController.navigateTopLevel(Screen.Profile.route)
                 }
             )
         }
 
-        // ======================================
-        // PROFILE
-        // ======================================
-
         composable(Screen.Profile.route) {
             ProfileScreen(
                 profileViewModel = profileViewModel,
-
                 onNavigateToHome = {
                     navController.navigateTopLevel(Screen.Home.route)
                 },
-
                 onNavigateToJournal = {
                     navController.navigateTopLevel(Screen.Journal.route)
                 },
-
                 onNavigateToScanner = {
                     navController.navigate(Screen.Scanner.route)
                 },
-
-                onNavigateToAnalytics = {
-                    navController.navigateTopLevel(Screen.Analytics.route)
-                },
-
                 onNavigateToWeightHistory = {
                     navController.navigate(Screen.WeightHistory.route)
                 },
-
+                onNavigateToAnalytics = {
+                    navController.navigateTopLevel(Screen.Analytics.route)
+                },
                 onLogoutSuccess = {
+                    val startDestinationId = navController.graph.startDestinationId
                     navController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.Home.route) {
-                            inclusive = true
+                        if (startDestinationId != 0) {
+                            popUpTo(startDestinationId) {
+                                inclusive = true
+                            }
+                        } else {
+                            popUpTo(Screen.Home.route) {
+                                inclusive = true
+                            }
                         }
                         launchSingleTop = true
                     }
@@ -257,38 +213,25 @@ fun AppNavHost(
             )
         }
 
-        // ======================================
-        // WEIGHT HISTORY
-        // ======================================
-
         composable(Screen.WeightHistory.route) {
-
             WeightHistoryScreen(
                 weightHistoryViewModel = weightHistoryViewModel,
-
                 onBack = {
                     navController.popBackStack()
                 }
             )
         }
 
-        // ======================================
-        // SCANNER
-        // ======================================
-
         composable(Screen.Scanner.route) {
-
             ScannerScreen(
+                scannerViewModel = scannerViewModel,
                 onBack = {
+                    scannerViewModel.resetState()
                     navController.popBackStack()
                 },
-
                 onScanFinished = {
-
                     navController.navigate(
-                        Screen.Detail.createRoute(
-                            DummyData.SCANNED_FOOD_ID
-                        )
+                        Screen.Detail.createRoute(NavigationConfig.SCAN_RESULT_FOOD_ID)
                     ) {
                         popUpTo(Screen.Scanner.route) {
                             inclusive = true
@@ -298,10 +241,6 @@ fun AppNavHost(
             )
         }
 
-        // ======================================
-        // DETAIL
-        // ======================================
-
         composable(
             route = Screen.Detail.route,
             arguments = listOf(
@@ -310,18 +249,30 @@ fun AppNavHost(
                 }
             )
         ) { backStackEntry ->
+            val foodId = backStackEntry.arguments?.getInt(Screen.Detail.ARG_FOOD_ID)
+                ?: NavigationConfig.INVALID_FOOD_ID
 
-            val foodId = backStackEntry.arguments
-                ?.getInt(Screen.Detail.ARG_FOOD_ID) ?: -1
-
-            DetailScreen(
-                foodId = foodId,
-                foodLogViewModel = foodLogViewModel,
-
-                onBack = {
-                    navController.popBackStack()
-                }
-            )
+            if (foodId == NavigationConfig.SCAN_RESULT_FOOD_ID) {
+                ScanResultDetailScreen(
+                    scannerViewModel = scannerViewModel,
+                    onBack = {
+                        scannerViewModel.resetState()
+                        navController.popBackStack()
+                    },
+                    onSavedSuccess = {
+                        foodLogViewModel.refreshSelectedJournal()
+                        navController.navigateTopLevel(Screen.Journal.route)
+                    }
+                )
+            } else {
+                DetailScreen(
+                    foodId = foodId,
+                    foodLogViewModel = foodLogViewModel,
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
         }
     }
 }

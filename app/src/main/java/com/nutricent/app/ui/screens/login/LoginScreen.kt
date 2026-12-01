@@ -3,7 +3,19 @@ package com.nutricent.app.ui.screens.login
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,10 +26,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +49,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -40,18 +65,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nutricent.app.R
 import com.nutricent.app.ui.theme.NutriCentTheme
 import com.nutricent.app.ui.theme.loginBackground
+import com.nutricent.app.ui.theme.loginBorder
+import com.nutricent.app.ui.theme.loginDarkGreen
 import com.nutricent.app.ui.theme.loginDecoration
 import com.nutricent.app.ui.theme.loginDecorationBottom
 import com.nutricent.app.ui.theme.loginDecorationLight
 import com.nutricent.app.ui.theme.loginDecorationPale
-import com.nutricent.app.ui.theme.loginDarkGreen
-import com.nutricent.app.ui.theme.loginBorder
 import com.nutricent.app.ui.theme.loginGreen
 import com.nutricent.app.ui.theme.loginSoftGreen
 import com.nutricent.app.viewmodel.AuthMode
 import com.nutricent.app.viewmodel.LoginViewModel
-import kotlinx.coroutines.launch
-import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun LoginScreen(
@@ -60,18 +83,15 @@ fun LoginScreen(
     viewModel: LoginViewModel = viewModel()
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
 
-    // Background dengan bercak pastel dekoratif
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.loginBackground)
     ) {
-        // Bercak kiri atas
         Box(
             modifier = Modifier
                 .offset(x = (-48).dp, y = 75.dp)
@@ -80,7 +100,6 @@ fun LoginScreen(
                 .background(colors.loginDecorationLight)
         )
 
-        // Bercak kanan atas
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -90,7 +109,6 @@ fun LoginScreen(
                 .background(colors.loginDecorationPale)
         )
 
-        // Bercak kiri bawah
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -101,7 +119,6 @@ fun LoginScreen(
                 .background(colors.loginDecoration)
         )
 
-        // Bercak kanan bawah
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -130,11 +147,8 @@ fun LoginScreen(
                     .padding(top = 16.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ---------- LOGO NUTRICENT ----------
                 Image(
-                    painter = painterResource(
-                        id = R.drawable.logo_nutricent
-                    ),
+                    painter = painterResource(id = R.drawable.logo_nutricent),
                     contentDescription = "Logo NutriCent",
                     modifier = Modifier
                         .width(220.dp)
@@ -144,11 +158,8 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // ---------- MASKOT ----------
                 Image(
-                    painter = painterResource(
-                        id = R.drawable.maskot_nutricent
-                    ),
+                    painter = painterResource(id = R.drawable.maskot_nutricent),
                     contentDescription = "Maskot NutriCent",
                     modifier = Modifier.size(210.dp),
                     contentScale = ContentScale.Fit
@@ -156,34 +167,23 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // ---------- SLOGAN ----------
                 Text(
                     text = buildAnnotatedString {
-                        pushStyle(
-                            SpanStyle(
-                                color = colors.onBackground
-                            )
-                        )
+                        pushStyle(SpanStyle(color = colors.onBackground))
                         append("Happy Meals,\n")
                         pop()
 
-                        pushStyle(
-                            SpanStyle(
-                                color = colors.tertiary
-                            )
-                        )
+                        pushStyle(SpanStyle(color = colors.tertiary))
                         append("Happy Wallet")
                         pop()
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     textAlign = TextAlign.Center,
-                    lineHeight = MaterialTheme.typography
-                        .headlineSmall.lineHeight
+                    lineHeight = MaterialTheme.typography.headlineSmall.lineHeight
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // ---------- EMAIL ----------
                 OutlinedTextField(
                     value = viewModel.email,
                     onValueChange = viewModel::onEmailChange,
@@ -192,16 +192,12 @@ fun LoginScreen(
                         .onFocusChanged {
                             viewModel.onEmailFocusChange(it.isFocused)
                         },
-                    label = {
-                        Text("Email")
-                    },
+                    label = { Text("Email") },
                     singleLine = true,
                     enabled = !viewModel.isLoading,
                     isError = viewModel.emailError != null,
                     supportingText = viewModel.emailError?.let { error ->
-                        {
-                            Text(error)
-                        }
+                        { Text(error) }
                     },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
@@ -223,7 +219,6 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ---------- PASSWORD ----------
                 OutlinedTextField(
                     value = viewModel.password,
                     onValueChange = viewModel::onPasswordChange,
@@ -232,16 +227,12 @@ fun LoginScreen(
                         .onFocusChanged {
                             viewModel.onPasswordFocusChange(it.isFocused)
                         },
-                    label = {
-                        Text("Password")
-                    },
+                    label = { Text("Password") },
                     singleLine = true,
                     enabled = !viewModel.isLoading,
                     isError = viewModel.passwordError != null,
                     supportingText = viewModel.passwordError?.let { error ->
-                        {
-                            Text(error)
-                        }
+                        { Text(error) }
                     },
                     visualTransformation = if (viewModel.passwordVisible) {
                         VisualTransformation.None
@@ -263,18 +254,14 @@ fun LoginScreen(
                         }
                     ),
                     trailingIcon = {
-                        IconButton(
-                            onClick = viewModel::togglePasswordVisible
-                        ) {
+                        IconButton(onClick = viewModel::togglePasswordVisible) {
                             Icon(
                                 imageVector = if (viewModel.passwordVisible) {
-                                    Icons.Filled.VisibilityOff
+                                    Icons.Filled.Visibility // Mata kebuka saat password terlihat
                                 } else {
-                                    Icons.Filled.Visibility
+                                    Icons.Filled.VisibilityOff // Mata ketutup saat password disembunyikan
                                 },
-                                contentDescription = if (
-                                    viewModel.passwordVisible
-                                ) {
+                                contentDescription = if (viewModel.passwordVisible) {
                                     "Sembunyikan password"
                                 } else {
                                     "Tampilkan password"
@@ -296,7 +283,6 @@ fun LoginScreen(
                     )
                 )
 
-                // ---------- ERROR LOGIN / SIGNUP ----------
                 viewModel.authError?.let { error ->
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -308,9 +294,7 @@ fun LoginScreen(
                     )
                 }
 
-                // ---------- INFO SIGN UP ----------
                 viewModel.authMessage?.let { message ->
-
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
@@ -323,7 +307,6 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // ---------- LOGIN ----------
                 Button(
                     onClick = {
                         focusManager.clearFocus()
@@ -343,10 +326,7 @@ fun LoginScreen(
                         contentColor = colors.onPrimary
                     )
                 ) {
-                    if (
-                        viewModel.isLoading &&
-                        viewModel.activeMode == AuthMode.LOGIN
-                    ) {
+                    if (viewModel.isLoading && viewModel.activeMode == AuthMode.LOGIN) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
                             strokeWidth = 2.dp,
@@ -354,7 +334,7 @@ fun LoginScreen(
                         )
                     } else {
                         Text(
-                            "Log In",
+                            text = "Log In",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -362,13 +342,10 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // ---------- SIGN UP ----------
                 OutlinedButton(
                     onClick = {
                         focusManager.clearFocus()
-                        onNavigateToRegister(
-                            viewModel.email.trim()
-                        )
+                        onNavigateToRegister(viewModel.email.trim())
                     },
                     enabled = !viewModel.isLoading,
                     modifier = Modifier
@@ -379,20 +356,16 @@ fun LoginScreen(
                         containerColor = colors.surface,
                         contentColor = colors.loginDarkGreen
                     ),
-                    border = BorderStroke(
-                        1.dp,
-                        colors.loginBorder
-                    )
+                    border = BorderStroke(1.dp, colors.loginBorder)
                 ) {
                     Text(
-                        "Sign Up",
+                        text = "Sign Up",
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // ---------- PEMISAH ATAU ----------
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -417,14 +390,13 @@ fun LoginScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // ---------- GOOGLE ----------
                 OutlinedButton(
                     onClick = {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                "Fitur belum tersedia di tahap ini"
-                            )
-                        }
+                        focusManager.clearFocus()
+                        viewModel.signInWithGoogle(
+                            context = context,
+                            onSuccess = onAuthSuccess
+                        )
                     },
                     enabled = !viewModel.isLoading,
                     modifier = Modifier
@@ -448,7 +420,7 @@ fun LoginScreen(
                         )
 
                         Text(
-                            "Continue with Google",
+                            text = "Continue with Google",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }

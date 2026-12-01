@@ -14,30 +14,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -55,18 +53,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.nutricent.app.R
 import com.nutricent.app.data.local.entities.UserEntity
 import com.nutricent.app.ui.components.AppBottomBar
 import com.nutricent.app.ui.components.BottomTab
 import com.nutricent.app.ui.components.ThemeSettingsMenu
+import com.nutricent.app.ui.theme.FontScaleMode
+import com.nutricent.app.ui.theme.FontScalePreferences
 import com.nutricent.app.ui.theme.homeGreenSoft
 import com.nutricent.app.ui.theme.homeGreenTrack
+import com.nutricent.app.ui.theme.homeNotificationRed
 import com.nutricent.app.ui.theme.homeTextSecondary
 import com.nutricent.app.ui.theme.nutriBorderColor
 import com.nutricent.app.ui.theme.nutriButtonGreen
@@ -74,13 +76,147 @@ import com.nutricent.app.ui.theme.nutriDarkGreen
 import com.nutricent.app.ui.theme.nutriScreenBackground
 import com.nutricent.app.viewmodel.ProfileViewModel
 import kotlinx.coroutines.launch
+import java.io.File
+import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
 
-/**
- * Profile screen NutriCent.
- * UI menggunakan ProfileViewModel sebagai sumber data; tidak mengakses Room/Supabase langsung.
- */
+private object ProfileDisplayConfig {
+    const val LOCALE_TAG = "id-ID"
+    const val AVATAR_DIR_NAME = "profile_avatars"
+    const val AVATAR_FILE_PREFIX = "avatar_"
+    const val AVATAR_CACHE_PREFIX = "profile_avatar_"
+    const val AVATAR_FILE_EXTENSION = ".jpg"
+    const val ID_SANITIZE_PATTERN = "[^a-zA-Z0-9_-]"
+    const val ID_SANITIZE_REPLACEMENT = "_"
+    const val WHITESPACE_SPLIT_PATTERN = "\\s+"
+    const val EMPTY_STRING = ""
+    const val FALLBACK_INITIAL = "?"
+    const val MAX_INITIALS = 2
+
+    const val CM_PER_METER = 100.0
+    const val ZERO_DOUBLE = 0.0
+    const val TARGET_REACHED_EPSILON = 0.05
+    const val DECIMAL_DIGITS = 1
+    const val CURRENCY_FRACTION_DIGITS = 0
+
+    const val BMI_UNDERWEIGHT_MAX = 18.5
+    const val BMI_IDEAL_MAX = 23.0
+    const val BMI_OVERWEIGHT_MAX = 25.0
+    const val BMI_SCALE_MIN = 15.0
+    const val BMI_SCALE_RANGE = 20.0
+    const val PROGRESS_MIN = 0f
+    const val PROGRESS_MAX = 1f
+    const val DIVIDER_ALPHA = 0.5f
+    const val BUTTON_BORDER_ALPHA = 0.4f
+    const val HISTORY_BORDER_ALPHA = 0.35f
+    const val ERROR_BORDER_ALPHA = 0.2f
+}
+
+private object ProfileCopy {
+    const val SCREEN_TITLE = "Profil Saya"
+    const val SCREEN_SUBTITLE = "Kelola akun, informasi diri, dan target kesehatanmu"
+    const val MISSING_PROFILE_MESSAGE = "Data profil belum tersedia untuk akun ini."
+    const val ACCOUNT_UPDATE_PROCESSING = "Permintaan pembaruan akun diproses"
+    const val COMING_SOON_MESSAGE = "Segera Hadir"
+    const val NO_NOTIFICATIONS_MESSAGE = "Belum ada notifikasi baru"
+
+    const val SECTION_PERSONAL_INFO = "Informasi Personal"
+    const val SECTION_TARGET_BUDGET = "Target Kesehatan & Budget"
+    const val FONT_SIZE_CARD_TITLE = "Ukuran Teks Aplikasi"
+
+    const val LABEL_EMAIL = "Email"
+    const val LABEL_AGE = "Umur"
+    const val LABEL_SEX = "Jenis kelamin"
+    const val LABEL_HEIGHT = "Tinggi badan"
+    const val LABEL_ACTIVITY = "Tingkat aktivitas"
+    const val LABEL_DAILY_CALORIES = "Target kalori harian"
+    const val LABEL_MONTHLY_BUDGET = "Budget bulanan"
+
+    const val UNIT_YEAR = "tahun"
+    const val UNIT_CM = "cm"
+    const val UNIT_KG = "kg"
+    const val UNIT_KCAL = "kcal"
+    const val UNIT_BMI = "kg/m²"
+    const val BMI_MISSING_VALUE = "--"
+
+    const val MEMBER_BADGE = "NutriCent Member"
+    const val EDIT_ACCOUNT_ACTION = "Akun"
+    const val METRIC_CURRENT = "Sekarang"
+    const val METRIC_TARGET = "Target"
+    const val METRIC_HEIGHT = "Tinggi"
+
+    const val BMI_CARD_TITLE = "Status BMI & Berat Badan"
+    const val BMI_IDEAL_RANGE_TEXT = "Rentang ideal BMI dewasa: 18.5 – 22.9"
+    const val BMI_CAT_UNAVAILABLE = "Belum tersedia"
+    const val BMI_CAT_UNDERWEIGHT = "Kurang"
+    const val BMI_CAT_IDEAL = "Ideal / Normal"
+    const val BMI_CAT_OVERWEIGHT = "Berlebih"
+    const val BMI_CAT_OBESE = "Obesitas"
+    const val BMI_SCALE_UNDERWEIGHT = "Kurang"
+    const val BMI_SCALE_IDEAL = "Ideal"
+    const val BMI_SCALE_OVERWEIGHT = "Berlebih"
+    const val BMI_SCALE_OBESE = "Obesitas"
+
+    const val PROGRESS_CARD_TITLE = "Perjalanan Menuju Target"
+    const val HISTORY_BUTTON = "Riwayat Berat"
+    const val TARGET_REACHED_TITLE = "Target berat badan tercapai!"
+    const val UPDATE_HEALTH_BUTTON = "Update Data Kesehatan & Target"
+
+    const val CENTY_HEADER = "Centy says:"
+    const val CENTY_GOAL_REACHED = "Hebat! Target berat badanmu sudah tercapai. Tetap jaga pola hidup sehat, ya!"
+    const val CENTY_LOSING_WEIGHT = "Jangan terburu-buru! Perubahan kecil dan konsisten akan membantumu mencapai target."
+    const val CENTY_GAINING_WEIGHT = "Tetap semangat! Pertahankan pola makan bergizi dan aktivitas sehatmu."
+
+    const val LOGOUT_BUTTON = "Keluar dari Akun"
+    const val LOGOUT_DIALOG_TITLE = "Konfirmasi Keluar"
+    const val LOGOUT_DIALOG_MESSAGE = "Yakin ingin keluar dari akun NutriCent?"
+    const val LOGOUT_CONFIRM = "Ya, Keluar"
+    const val LOGOUT_CANCEL = "Batal"
+
+    const val CD_LOGO = "Logo NutriCent"
+    const val CD_NOTIFICATION = "Notifikasi"
+    const val CD_AVATAR = "Foto Profil"
+    const val CD_MASCOT = "Maskot Centy"
+
+    fun remainingToTarget(formattedDiff: String): String =
+        "$formattedDiff ${UNIT_KG} lagi menuju target"
+
+    fun currentWeightSummary(formattedWeight: String): String =
+        "${METRIC_CURRENT}: $formattedWeight ${UNIT_KG}"
+
+    fun targetWeightSummary(formattedWeight: String): String =
+        "${METRIC_TARGET}: $formattedWeight ${UNIT_KG}"
+}
+
+private object ProfileDomainLabels {
+    const val SEX_FEMALE_EN = "female"
+    const val SEX_FEMALE_ID = "perempuan"
+    const val SEX_FEMALE_ALT = "wanita"
+    const val SEX_FEMALE_DISPLAY = "Perempuan"
+
+    const val SEX_MALE_EN = "male"
+    const val SEX_MALE_ID = "laki-laki"
+    const val SEX_MALE_ALT = "pria"
+    const val SEX_MALE_DISPLAY = "Laki-laki"
+
+    const val ACTIVITY_SEDENTARY = "sedentary"
+    const val ACTIVITY_SEDENTARY_DISPLAY = "Sangat Ringan (Jarang Olahraga)"
+
+    const val ACTIVITY_LIGHT = "light"
+    const val ACTIVITY_LIGHT_DISPLAY = "Ringan (1–3x seminggu)"
+
+    const val ACTIVITY_MODERATE = "moderate"
+    const val ACTIVITY_MODERATE_DISPLAY = "Sedang (3–5x seminggu)"
+
+    const val ACTIVITY_ACTIVE = "active"
+    const val ACTIVITY_ACTIVE_DISPLAY = "Aktif (6–7x seminggu)"
+
+    const val ACTIVITY_VERY_ACTIVE_SPACE = "very active"
+    const val ACTIVITY_VERY_ACTIVE_UNDERSCORE = "very_active"
+    const val ACTIVITY_VERY_ACTIVE_DISPLAY = "Sangat Aktif"
+}
+
 @Composable
 fun ProfileScreen(
     profileViewModel: ProfileViewModel,
@@ -99,7 +235,8 @@ fun ProfileScreen(
     val errorMessage = profileViewModel.errorMessage
     val successMessage = profileViewModel.successMessage
 
-    var showEditDialog by remember { mutableStateOf(false) }
+    var showEditAccountScreen by remember { mutableStateOf(false) }
+    var showUpdateHealthDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -110,7 +247,71 @@ fun ProfileScreen(
     }
 
     LaunchedEffect(successMessage) {
-        if (successMessage != null) showEditDialog = false
+        if (successMessage != null) {
+            showEditAccountScreen = false
+            showUpdateHealthDialog = false
+        }
+    }
+
+    if (showEditAccountScreen && profile != null) {
+        EditAccountScreen(
+            profile = profile,
+            isSaving = isSaving,
+            errorMessage = errorMessage,
+            onBack = {
+                if (!isSaving) {
+                    showEditAccountScreen = false
+                    profileViewModel.clearMessages()
+                }
+            },
+            onSaveAccount = { updatedName, updatedEmail, newPassword ->
+                profileViewModel.updateProfile(
+                    fullName = updatedName,
+                    height = profile.height,
+                    currentWeight = profile.currentWeight,
+                    targetWeight = profile.targetWeight,
+                    age = profile.age,
+                    sex = profile.sex,
+                    activityLevel = profile.activityLevel,
+                    dailyCalorieTarget = profile.dailyCalorieTarget,
+                    monthlyBudget = profile.monthlyBudget
+                )
+                if (updatedEmail != profile.email || newPassword.isNotBlank()) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(ProfileCopy.ACCOUNT_UPDATE_PROCESSING)
+                    }
+                }
+            }
+        )
+        return
+    }
+
+    if (showUpdateHealthDialog && profile != null) {
+        UpdateHealthTargetScreen(
+            profile = profile,
+            isSaving = isSaving,
+            errorMessage = errorMessage,
+            onBack = {
+                if (!isSaving) {
+                    showUpdateHealthDialog = false
+                    profileViewModel.clearMessages()
+                }
+            },
+            onSave = { height, currentWeight, targetWeight, age, sex, activityLevel, dailyCalorieTarget, monthlyBudget ->
+                profileViewModel.updateProfile(
+                    fullName = profile.fullName,
+                    height = height,
+                    currentWeight = currentWeight,
+                    targetWeight = targetWeight,
+                    age = age,
+                    sex = sex,
+                    activityLevel = activityLevel,
+                    dailyCalorieTarget = dailyCalorieTarget,
+                    monthlyBudget = monthlyBudget
+                )
+            }
+        )
+        return
     }
 
     Scaffold(
@@ -126,7 +327,7 @@ fun ProfileScreen(
                 onAnalyticsClick = onNavigateToAnalytics,
                 onComingSoon = {
                     onComingSoon()
-                    scope.launch { snackbarHostState.showSnackbar("Segera Hadir") }
+                    scope.launch { snackbarHostState.showSnackbar(ProfileCopy.COMING_SOON_MESSAGE) }
                 },
                 onProfileClick = {}
             )
@@ -138,27 +339,26 @@ fun ProfileScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+                .padding(top = 12.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             ProfileTopBar(
                 onNotificationClick = {
                     scope.launch {
-                        snackbarHostState.showSnackbar("Belum ada notifikasi baru")
+                        snackbarHostState.showSnackbar(ProfileCopy.NO_NOTIFICATIONS_MESSAGE)
                     }
                 }
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Profil Saya",
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = ProfileCopy.SCREEN_TITLE,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.nutriDarkGreen
                 )
                 Text(
-                    text = "Kelola informasi diri dan target kesehatanmu",
-                    fontSize = 11.sp,
+                    text = ProfileCopy.SCREEN_SUBTITLE,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.homeTextSecondary
                 )
             }
@@ -168,7 +368,7 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 55.dp),
+                            .padding(vertical = 56.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(
@@ -179,7 +379,7 @@ fun ProfileScreen(
 
                 profile == null -> {
                     ProfileMessageCard(
-                        message = errorMessage ?: "Data profil belum tersedia untuk akun ini.",
+                        message = errorMessage ?: ProfileCopy.MISSING_PROFILE_MESSAGE,
                         isError = errorMessage != null
                     )
                 }
@@ -187,9 +387,9 @@ fun ProfileScreen(
                 else -> {
                     ProfileOverviewCard(
                         profile = profile,
-                        onEdit = {
+                        onEditAccount = {
                             profileViewModel.clearMessages()
-                            showEditDialog = true
+                            showEditAccountScreen = true
                         }
                     )
 
@@ -201,28 +401,30 @@ fun ProfileScreen(
                     ProfileWeightProgressCard(
                         currentWeight = profile.currentWeight,
                         targetWeight = profile.targetWeight,
-                        onUpdate = {
+                        onUpdateHealthData = {
                             profileViewModel.clearMessages()
-                            showEditDialog = true
+                            showUpdateHealthDialog = true
                         },
                         onHistory = onNavigateToWeightHistory
                     )
 
-                    ProfileSectionCard(title = "Informasi Personal") {
-                        ProfileInfoRow("Email", profile.email)
-                        ProfileInfoRow("Umur", "${profile.age} tahun")
-                        ProfileInfoRow("Jenis kelamin", profile.sex)
-                        ProfileInfoRow("Tinggi badan", "${profile.height} cm")
-                        ProfileInfoRow("Tingkat aktivitas", profile.activityLevel)
+                    ProfileFontSizeCard()
+
+                    ProfileSectionCard(title = ProfileCopy.SECTION_PERSONAL_INFO) {
+                        ProfileInfoRow(ProfileCopy.LABEL_EMAIL, profile.email)
+                        ProfileInfoRow(ProfileCopy.LABEL_AGE, "${profile.age} ${ProfileCopy.UNIT_YEAR}")
+                        ProfileInfoRow(ProfileCopy.LABEL_SEX, formatSexLabel(profile.sex))
+                        ProfileInfoRow(ProfileCopy.LABEL_HEIGHT, "${profile.height} ${ProfileCopy.UNIT_CM}")
+                        ProfileInfoRow(ProfileCopy.LABEL_ACTIVITY, formatActivityLabel(profile.activityLevel))
                     }
 
-                    ProfileSectionCard(title = "Target Kesehatan") {
+                    ProfileSectionCard(title = ProfileCopy.SECTION_TARGET_BUDGET) {
                         ProfileInfoRow(
-                            "Target kalori harian",
-                            "${profile.dailyCalorieTarget} kcal"
+                            ProfileCopy.LABEL_DAILY_CALORIES,
+                            "${formatProfileNumber(profile.dailyCalorieTarget)} ${ProfileCopy.UNIT_KCAL}"
                         )
                         ProfileInfoRow(
-                            "Budget bulanan",
+                            ProfileCopy.LABEL_MONTHLY_BUDGET,
                             formatRupiah(profile.monthlyBudget)
                         )
                     }
@@ -244,8 +446,8 @@ fun ProfileScreen(
                         enabled = !profileViewModel.isLoggingOut,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(15.dp),
+                            .height(52.dp),
+                        shape = MaterialTheme.shapes.medium,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.error
@@ -253,13 +455,16 @@ fun ProfileScreen(
                     ) {
                         if (profileViewModel.isLoggingOut) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(17.dp),
+                                modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.error
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text("Logout", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = ProfileCopy.LOGOUT_BUTTON,
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }
@@ -271,11 +476,27 @@ fun ProfileScreen(
             onDismissRequest = {
                 if (!profileViewModel.isLoggingOut) showLogoutDialog = false
             },
-            title = { Text("Konfirmasi Logout") },
-            text = { Text("Yakin ingin keluar dari akun NutriCent?") },
+            shape = MaterialTheme.shapes.large,
+            title = {
+                Text(
+                    text = ProfileCopy.LOGOUT_DIALOG_TITLE,
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Text(
+                    text = ProfileCopy.LOGOUT_DIALOG_MESSAGE,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
             confirmButton = {
-                TextButton(
+                Button(
                     enabled = !profileViewModel.isLoggingOut,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
                     onClick = {
                         profileViewModel.logout {
                             showLogoutDialog = false
@@ -283,7 +504,7 @@ fun ProfileScreen(
                         }
                     }
                 ) {
-                    Text("Ya, Logout", color = MaterialTheme.colorScheme.error)
+                    Text(ProfileCopy.LOGOUT_CONFIRM, style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
@@ -291,44 +512,75 @@ fun ProfileScreen(
                     enabled = !profileViewModel.isLoggingOut,
                     onClick = { showLogoutDialog = false }
                 ) {
-                    Text("Batal")
+                    Text(ProfileCopy.LOGOUT_CANCEL, style = MaterialTheme.typography.labelLarge)
                 }
             },
             containerColor = MaterialTheme.colorScheme.surface
         )
     }
-
-    if (showEditDialog && profile != null) {
-        ProfileEditDialog(
-            profile = profile,
-            isSaving = isSaving,
-            errorMessage = errorMessage,
-            onDismiss = {
-                if (!isSaving) {
-                    showEditDialog = false
-                    profileViewModel.clearMessages()
-                }
-            },
-            onSave = { form ->
-                profileViewModel.updateProfile(
-                    fullName = form.fullName,
-                    height = form.height,
-                    currentWeight = form.currentWeight,
-                    targetWeight = form.targetWeight,
-                    age = form.age,
-                    sex = form.sex,
-                    activityLevel = form.activityLevel,
-                    dailyCalorieTarget = form.dailyCalorieTarget,
-                    monthlyBudget = form.monthlyBudget
-                )
-            }
-        )
-    }
 }
 
-// -----------------------------------------------------------------------------
-// TOP BAR
-// -----------------------------------------------------------------------------
+@Composable
+private fun ProfileFontSizeCard() {
+    val context = LocalContext.current
+    val currentMode = FontScalePreferences.mode
+
+    ProfileWhiteCard {
+        Text(
+            text = ProfileCopy.FONT_SIZE_CARD_TITLE,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.nutriDarkGreen
+        )
+        Text(
+            text = currentMode.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.homeTextSecondary
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FontScaleMode.entries.forEach { option ->
+                val isSelected = currentMode == option
+                OutlinedButton(
+                    onClick = { FontScalePreferences.setMode(context, option) },
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.nutriButtonGreen
+                        } else {
+                            MaterialTheme.colorScheme.nutriBorderColor
+                        }
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isSelected) {
+                            MaterialTheme.colorScheme.nutriButtonGreen
+                        } else {
+                            MaterialTheme.colorScheme.homeGreenSoft
+                        },
+                        contentColor = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.nutriDarkGreen
+                        }
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = option.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ProfileTopBar(onNotificationClick: () -> Unit) {
@@ -339,7 +591,7 @@ private fun ProfileTopBar(onNotificationClick: () -> Unit) {
     ) {
         Image(
             painter = painterResource(R.drawable.logo_nutricent),
-            contentDescription = "Logo NutriCent",
+            contentDescription = ProfileCopy.CD_LOGO,
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
             modifier = Modifier
@@ -349,52 +601,87 @@ private fun ProfileTopBar(onNotificationClick: () -> Unit) {
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onNotificationClick) {
-                Icon(
-                    imageVector = Icons.Default.Notifications,
-                    contentDescription = "Notifikasi",
-                    tint = MaterialTheme.colorScheme.nutriDarkGreen
-                )
+                Box {
+                    Icon(
+                        imageVector = Icons.Default.Notifications,
+                        contentDescription = ProfileCopy.CD_NOTIFICATION,
+                        tint = MaterialTheme.colorScheme.nutriDarkGreen
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.homeNotificationRed)
+                            .align(Alignment.TopEnd)
+                    )
+                }
             }
             ThemeSettingsMenu()
         }
     }
 }
 
-// -----------------------------------------------------------------------------
-// PROFILE OVERVIEW
-// -----------------------------------------------------------------------------
-
 @Composable
 private fun ProfileOverviewCard(
     profile: UserEntity,
-    onEdit: () -> Unit
+    onEditAccount: () -> Unit
 ) {
-    val initials = profile.fullName
-        .trim()
-        .split(Regex("\\s+"))
-        .filter { it.isNotBlank() }
-        .take(2)
-        .joinToString("") { it.first().uppercase() }
-        .ifBlank { "N" }
+    val context = LocalContext.current
+    val localeId = remember { Locale.forLanguageTag(ProfileDisplayConfig.LOCALE_TAG) }
+    val sanitizedId = profile.id.toString().replace(
+        Regex(ProfileDisplayConfig.ID_SANITIZE_PATTERN),
+        ProfileDisplayConfig.ID_SANITIZE_REPLACEMENT
+    )
+    val avatarFile = remember(profile.id) {
+        File(
+            File(context.filesDir, ProfileDisplayConfig.AVATAR_DIR_NAME),
+            "${ProfileDisplayConfig.AVATAR_FILE_PREFIX}${sanitizedId}${ProfileDisplayConfig.AVATAR_FILE_EXTENSION}"
+        )
+    }
+    val avatarVersion = if (avatarFile.exists()) avatarFile.lastModified() else 0L
+
+    val initials = remember(profile.fullName) {
+        val parts = profile.fullName.trim().split(Regex(ProfileDisplayConfig.WHITESPACE_SPLIT_PATTERN))
+            .filter { it.isNotBlank() }
+        if (parts.isEmpty()) ProfileDisplayConfig.FALLBACK_INITIAL
+        else parts.take(ProfileDisplayConfig.MAX_INITIALS)
+            .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+            .joinToString(ProfileDisplayConfig.EMPTY_STRING)
+            .ifBlank { ProfileDisplayConfig.FALLBACK_INITIAL }
+    }
 
     ProfileWhiteCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(57.dp)
+                    .size(62.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.homeGreenTrack),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = initials,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.nutriDarkGreen
-                )
+                if (avatarFile.exists()) {
+                    val cacheKey = "${ProfileDisplayConfig.AVATAR_CACHE_PREFIX}${sanitizedId}_$avatarVersion"
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(avatarFile)
+                            .memoryCacheKey(cacheKey)
+                            .diskCacheKey(cacheKey)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = ProfileCopy.CD_AVATAR,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.nutriDarkGreen
+                    )
+                }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(14.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
@@ -402,51 +689,64 @@ private fun ProfileOverviewCard(
             ) {
                 Text(
                     text = profile.fullName,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.nutriDarkGreen
                 )
                 Text(
                     text = profile.email,
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.homeTextSecondary
                 )
                 Text(
-                    text = "🌱 NutriCent Member",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
+                    text = ProfileCopy.MEMBER_BADGE,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.nutriButtonGreen
                 )
             }
 
-            TextButton(
-                onClick = onEdit,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            OutlinedButton(
+                onClick = onEditAccount,
+                shape = MaterialTheme.shapes.small,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.nutriButtonGreen.copy(alpha = ProfileDisplayConfig.BUTTON_BORDER_ALPHA)
+                ),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.homeGreenSoft,
+                    contentColor = MaterialTheme.colorScheme.nutriDarkGreen
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.nutriButtonGreen
+                )
+                Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "Edit",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.nutriButtonGreen
+                    text = ProfileCopy.EDIT_ACCOUNT_ACTION,
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
         }
 
         Spacer(Modifier.height(10.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ProfileOverviewMetric(
-                label = "Sekarang",
-                value = "${profile.currentWeight} kg",
+                label = ProfileCopy.METRIC_CURRENT,
+                value = "${profile.currentWeight.formatWeight(localeId)} ${ProfileCopy.UNIT_KG}",
                 modifier = Modifier.weight(1f)
             )
             ProfileOverviewMetric(
-                label = "Target",
-                value = "${profile.targetWeight} kg",
+                label = ProfileCopy.METRIC_TARGET,
+                value = "${profile.targetWeight.formatWeight(localeId)} ${ProfileCopy.UNIT_KG}",
                 modifier = Modifier.weight(1f)
             )
             ProfileOverviewMetric(
-                label = "Tinggi",
-                value = "${profile.height.toInt()} cm",
+                label = ProfileCopy.METRIC_HEIGHT,
+                value = "${NumberFormat.getIntegerInstance(localeId).format(profile.height.toLong())} ${ProfileCopy.UNIT_CM}",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -461,90 +761,90 @@ private fun ProfileOverviewMetric(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.homeGreenSoft)
-            .padding(horizontal = 4.dp, vertical = 9.dp),
+            .padding(horizontal = 6.dp, vertical = 11.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = label,
-            fontSize = 9.sp,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.homeTextSecondary
         )
         Text(
             text = value,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.nutriDarkGreen
         )
     }
 }
 
-// -----------------------------------------------------------------------------
-// BMI CARD
-// -----------------------------------------------------------------------------
-
 @Composable
 private fun ProfileBmiCard(
     weight: Double,
     height: Double
 ) {
-    val heightMeter = height / 100.0
-    val bmi = if (heightMeter > 0.0) weight / (heightMeter * heightMeter) else 0.0
-
-    // Kategori BMI dewasa umum; bukan diagnosis atau penilaian medis individual.
-    val category = when {
-        bmi <= 0.0 -> "Belum tersedia"
-        bmi < 18.5 -> "Kurang"
-        bmi < 23.0 -> "Ideal / Normal"
-        bmi < 25.0 -> "Berlebih"
-        else -> "Obesitas"
+    val localeId = remember { Locale.forLanguageTag(ProfileDisplayConfig.LOCALE_TAG) }
+    val heightMeter = height / ProfileDisplayConfig.CM_PER_METER
+    val bmi = if (heightMeter > ProfileDisplayConfig.ZERO_DOUBLE) {
+        weight / (heightMeter * heightMeter)
+    } else {
+        ProfileDisplayConfig.ZERO_DOUBLE
     }
 
-    val progress = ((bmi - 15.0) / 20.0).toFloat().coerceIn(0f, 1f)
+    val category = when {
+        bmi <= ProfileDisplayConfig.ZERO_DOUBLE -> ProfileCopy.BMI_CAT_UNAVAILABLE
+        bmi < ProfileDisplayConfig.BMI_UNDERWEIGHT_MAX -> ProfileCopy.BMI_CAT_UNDERWEIGHT
+        bmi < ProfileDisplayConfig.BMI_IDEAL_MAX -> ProfileCopy.BMI_CAT_IDEAL
+        bmi < ProfileDisplayConfig.BMI_OVERWEIGHT_MAX -> ProfileCopy.BMI_CAT_OVERWEIGHT
+        else -> ProfileCopy.BMI_CAT_OBESE
+    }
+
+    val progress = ((bmi - ProfileDisplayConfig.BMI_SCALE_MIN) / ProfileDisplayConfig.BMI_SCALE_RANGE)
+        .toFloat()
+        .coerceIn(ProfileDisplayConfig.PROGRESS_MIN, ProfileDisplayConfig.PROGRESS_MAX)
 
     ProfileWhiteCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "◉  Status BMI & Berat Badan",
+                text = ProfileCopy.BMI_CARD_TITLE,
                 modifier = Modifier.weight(1f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.nutriDarkGreen
             )
             Text(
                 text = category,
-                fontSize = 9.sp,
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.nutriButtonGreen,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.homeGreenSoft)
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
 
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
 
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                text = if (bmi > 0.0) String.format(Locale.US, "%.1f", bmi) else "--",
-                fontSize = 29.sp,
-                fontWeight = FontWeight.ExtraBold,
+                text = if (bmi > ProfileDisplayConfig.ZERO_DOUBLE) bmi.formatWeight(localeId) else ProfileCopy.BMI_MISSING_VALUE,
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.nutriDarkGreen
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "kg/m²",
-                fontSize = 11.sp,
+                text = ProfileCopy.UNIT_BMI,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.homeTextSecondary,
                 modifier = Modifier.padding(bottom = 5.dp)
             )
         }
 
         Text(
-            text = "Rentang ideal BMI dewasa: 18.5 – 22.9",
-            fontSize = 10.sp,
+            text = ProfileCopy.BMI_IDEAL_RANGE_TEXT,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.homeTextSecondary
         )
 
@@ -554,8 +854,8 @@ private fun ProfileBmiCard(
             progress = { progress },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(9.dp)
-                .clip(RoundedCornerShape(50)),
+                .height(10.dp)
+                .clip(CircleShape),
             color = MaterialTheme.colorScheme.nutriButtonGreen,
             trackColor = MaterialTheme.colorScheme.homeGreenTrack,
             gapSize = 0.dp,
@@ -568,70 +868,64 @@ private fun ProfileBmiCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Kurang", fontSize = 9.sp, color = MaterialTheme.colorScheme.homeTextSecondary)
-            Text("Ideal", fontSize = 9.sp, color = MaterialTheme.colorScheme.nutriButtonGreen)
-            Text("Berlebih", fontSize = 9.sp, color = MaterialTheme.colorScheme.homeTextSecondary)
-            Text("Obesitas", fontSize = 9.sp, color = MaterialTheme.colorScheme.homeTextSecondary)
+            Text(ProfileCopy.BMI_SCALE_UNDERWEIGHT, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.homeTextSecondary)
+            Text(ProfileCopy.BMI_SCALE_IDEAL, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.nutriButtonGreen)
+            Text(ProfileCopy.BMI_SCALE_OVERWEIGHT, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.homeTextSecondary)
+            Text(ProfileCopy.BMI_SCALE_OBESE, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.homeTextSecondary)
         }
     }
 }
-
-// -----------------------------------------------------------------------------
-// WEIGHT PROGRESS
-// -----------------------------------------------------------------------------
 
 @Composable
 private fun ProfileWeightProgressCard(
     currentWeight: Double,
     targetWeight: Double,
-    onUpdate: () -> Unit,
+    onUpdateHealthData: () -> Unit,
     onHistory: () -> Unit
 ) {
+    val localeId = remember { Locale.forLanguageTag(ProfileDisplayConfig.LOCALE_TAG) }
     val difference = abs(currentWeight - targetWeight)
-    val reached = difference < 0.05
+    val reached = difference < ProfileDisplayConfig.TARGET_REACHED_EPSILON
 
     ProfileWhiteCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "⚖  Perjalanan Menuju Target",
+                text = ProfileCopy.PROGRESS_CARD_TITLE,
                 modifier = Modifier.weight(1f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.nutriDarkGreen
             )
             OutlinedButton(
                 onClick = onHistory,
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.small,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = MaterialTheme.colorScheme.nutriButtonGreen.copy(alpha = 0.35f)
+                    color = MaterialTheme.colorScheme.nutriButtonGreen.copy(alpha = ProfileDisplayConfig.HISTORY_BORDER_ALPHA)
                 ),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = MaterialTheme.colorScheme.homeGreenSoft,
                     contentColor = MaterialTheme.colorScheme.nutriDarkGreen
                 ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.History,
                     contentDescription = null,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.nutriButtonGreen
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "Riwayat Berat",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
+                    text = ProfileCopy.HISTORY_BUTTON,
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
 
         Text(
-            text = if (reached) "Target berat badan tercapai! 🎉"
-            else "${difference.formatWeight()} kg lagi menuju target",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            text = if (reached) ProfileCopy.TARGET_REACHED_TITLE
+            else ProfileCopy.remainingToTarget(difference.formatWeight(localeId)),
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.nutriDarkGreen
         )
 
@@ -642,44 +936,43 @@ private fun ProfileWeightProgressCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Awal: ${currentWeight.formatWeight()} kg",
-                fontSize = 10.sp,
+                text = ProfileCopy.currentWeightSummary(currentWeight.formatWeight(localeId)),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.homeTextSecondary
             )
             Text(
-                text = "Target: ${targetWeight.formatWeight()} kg",
-                fontSize = 10.sp,
+                text = ProfileCopy.targetWeightSummary(targetWeight.formatWeight(localeId)),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.homeTextSecondary
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         Button(
-            onClick = onUpdate,
+            onClick = onUpdateHealthData,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(43.dp),
-            shape = RoundedCornerShape(13.dp),
+                .height(48.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.nutriButtonGreen
             ),
-            contentPadding = PaddingValues(vertical = 8.dp)
+            contentPadding = PaddingValues(vertical = 10.dp)
         ) {
             Text(
-                text = "Update Data Profil",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
+                text = ProfileCopy.UPDATE_HEALTH_BUTTON,
+                style = MaterialTheme.typography.labelLarge
             )
         }
     }
 }
 
-private fun Double.formatWeight(): String = String.format(Locale.US, "%.1f", this)
-
-// -----------------------------------------------------------------------------
-// PERSONAL / HEALTH INFORMATION
-// -----------------------------------------------------------------------------
+private fun Double.formatWeight(locale: Locale): String =
+    NumberFormat.getNumberInstance(locale).apply {
+        minimumFractionDigits = ProfileDisplayConfig.DECIMAL_DIGITS
+        maximumFractionDigits = ProfileDisplayConfig.DECIMAL_DIGITS
+    }.format(this)
 
 @Composable
 private fun ProfileSectionCard(
@@ -689,8 +982,7 @@ private fun ProfileSectionCard(
     ProfileWhiteCard {
         Text(
             text = title,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.nutriDarkGreen
         )
         Spacer(Modifier.height(4.dp))
@@ -700,29 +992,29 @@ private fun ProfileSectionCard(
 
 @Composable
 private fun ProfileInfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.homeTextSecondary
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = value,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.nutriDarkGreen
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.homeTextSecondary
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.nutriDarkGreen
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.nutriBorderColor.copy(alpha = ProfileDisplayConfig.DIVIDER_ALPHA))
     }
 }
-
-// -----------------------------------------------------------------------------
-// CENTY CARD
-// -----------------------------------------------------------------------------
 
 @Composable
 private fun ProfileCentyCard(
@@ -730,66 +1022,60 @@ private fun ProfileCentyCard(
     targetWeight: Double
 ) {
     val message = when {
-        abs(currentWeight - targetWeight) < 0.05 ->
-            "Hebat! Target berat badanmu sudah tercapai. Tetap jaga pola hidup sehat, ya!"
+        abs(currentWeight - targetWeight) < ProfileDisplayConfig.TARGET_REACHED_EPSILON ->
+            ProfileCopy.CENTY_GOAL_REACHED
         currentWeight > targetWeight ->
-            "Jangan terburu-buru! Perubahan kecil dan konsisten akan membantumu mencapai target."
+            ProfileCopy.CENTY_LOSING_WEIGHT
         else ->
-            "Tetap semangat! Pertahankan pola makan bergizi dan aktivitas sehatmu."
+            ProfileCopy.CENTY_GAINING_WEIGHT
     }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.homeGreenSoft)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.nutriBorderColor,
-                shape = RoundedCornerShape(18.dp)
+                shape = MaterialTheme.shapes.large
             )
-            .padding(12.dp),
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "🌱 Centy says:",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                text = ProfileCopy.CENTY_HEADER,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.nutriDarkGreen
             )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = message,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.nutriDarkGreen,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(
                         width = 1.dp,
                         color = MaterialTheme.colorScheme.nutriBorderColor,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MaterialTheme.shapes.medium
                     )
-                    .padding(10.dp)
+                    .padding(12.dp)
             )
         }
 
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
 
         Image(
             painter = painterResource(R.drawable.maskot_nutricent),
-            contentDescription = "Maskot Centy",
+            contentDescription = ProfileCopy.CD_MASCOT,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(76.dp)
+            modifier = Modifier.size(80.dp)
         )
     }
 }
-
-// -----------------------------------------------------------------------------
-// SHARED CARD / MESSAGE
-// -----------------------------------------------------------------------------
 
 @Composable
 private fun ProfileWhiteCard(
@@ -797,7 +1083,7 @@ private fun ProfileWhiteCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(19.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
@@ -808,8 +1094,8 @@ private fun ProfileWhiteCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
-            modifier = Modifier.padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content
         )
     }
@@ -822,7 +1108,7 @@ private fun ProfileMessageCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = if (isError) {
                 MaterialTheme.colorScheme.errorContainer
@@ -832,196 +1118,51 @@ private fun ProfileMessageCard(
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isError) MaterialTheme.colorScheme.error.copy(alpha = 0.2f)
+            color = if (isError) MaterialTheme.colorScheme.error.copy(alpha = ProfileDisplayConfig.ERROR_BORDER_ALPHA)
             else MaterialTheme.colorScheme.nutriBorderColor
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Text(
             text = message,
-            modifier = Modifier.padding(13.dp),
-            fontSize = 11.sp,
+            modifier = Modifier.padding(14.dp),
+            style = MaterialTheme.typography.bodySmall,
             color = if (isError) MaterialTheme.colorScheme.onErrorContainer
             else MaterialTheme.colorScheme.nutriDarkGreen
         )
     }
 }
 
-// -----------------------------------------------------------------------------
-// EDIT PROFILE DIALOG (existing functionality retained)
-// -----------------------------------------------------------------------------
+private fun formatSexLabel(raw: String): String {
+    return when (raw.trim().lowercase(Locale.ROOT)) {
+        ProfileDomainLabels.SEX_FEMALE_EN,
+        ProfileDomainLabels.SEX_FEMALE_ID,
+        ProfileDomainLabels.SEX_FEMALE_ALT -> ProfileDomainLabels.SEX_FEMALE_DISPLAY
 
-private data class ProfileFormData(
-    val fullName: String,
-    val height: Double,
-    val currentWeight: Double,
-    val targetWeight: Double,
-    val age: Int,
-    val sex: String,
-    val activityLevel: String,
-    val dailyCalorieTarget: Int,
-    val monthlyBudget: Long
-)
+        ProfileDomainLabels.SEX_MALE_EN,
+        ProfileDomainLabels.SEX_MALE_ID,
+        ProfileDomainLabels.SEX_MALE_ALT -> ProfileDomainLabels.SEX_MALE_DISPLAY
 
-@Composable
-private fun ProfileEditDialog(
-    profile: UserEntity,
-    isSaving: Boolean,
-    errorMessage: String?,
-    onDismiss: () -> Unit,
-    onSave: (ProfileFormData) -> Unit
-) {
-    var fullName by remember(profile) { mutableStateOf(profile.fullName) }
-    var height by remember(profile) { mutableStateOf(profile.height.toString()) }
-    var currentWeight by remember(profile) { mutableStateOf(profile.currentWeight.toString()) }
-    var targetWeight by remember(profile) { mutableStateOf(profile.targetWeight.toString()) }
-    var age by remember(profile) { mutableStateOf(profile.age.toString()) }
-    var sex by remember(profile) { mutableStateOf(profile.sex) }
-    var activityLevel by remember(profile) { mutableStateOf(profile.activityLevel) }
-    var dailyCalorieTarget by remember(profile) {
-        mutableStateOf(profile.dailyCalorieTarget.toString())
+        else -> raw
     }
-    var monthlyBudget by remember(profile) { mutableStateOf(profile.monthlyBudget.toString()) }
-    var localError by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(text = "Edit Profil", fontWeight = FontWeight.Bold)
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ProfileEditField("Nama lengkap", fullName, { fullName = it })
-                ProfileEditField(
-                    "Tinggi badan (cm)", height, { height = it }, KeyboardType.Decimal
-                )
-                ProfileEditField(
-                    "Berat sekarang (kg)", currentWeight,
-                    { currentWeight = it }, KeyboardType.Decimal
-                )
-                ProfileEditField(
-                    "Target berat (kg)", targetWeight,
-                    { targetWeight = it }, KeyboardType.Decimal
-                )
-                ProfileEditField("Umur (tahun)", age, { age = it }, KeyboardType.Number)
-                ProfileEditField("Jenis kelamin", sex, { sex = it })
-                ProfileEditField("Tingkat aktivitas", activityLevel, { activityLevel = it })
-                ProfileEditField(
-                    "Target kalori harian (kcal)", dailyCalorieTarget,
-                    { dailyCalorieTarget = it }, KeyboardType.Number
-                )
-                ProfileEditField(
-                    "Budget bulanan (Rp)", monthlyBudget,
-                    { monthlyBudget = it }, KeyboardType.Number
-                )
-
-                Text(
-                    text = "Email: ${profile.email} (tidak dapat diubah dari halaman ini)",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                (localError ?: errorMessage)?.let {
-                    Text(
-                        text = it,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val parsedHeight = height.trim().replace(',', '.').toDoubleOrNull()
-                    val parsedCurrentWeight = currentWeight.trim().replace(',', '.').toDoubleOrNull()
-                    val parsedTargetWeight = targetWeight.trim().replace(',', '.').toDoubleOrNull()
-                    val parsedAge = age.trim().toIntOrNull()
-                    val parsedCalories = dailyCalorieTarget.trim().toIntOrNull()
-                    val parsedBudget = monthlyBudget.trim().toLongOrNull()
-
-                    if (
-                        fullName.isBlank() || parsedHeight == null || parsedHeight <= 0.0 ||
-                        parsedCurrentWeight == null || parsedCurrentWeight <= 0.0 ||
-                        parsedTargetWeight == null || parsedTargetWeight <= 0.0 ||
-                        parsedAge == null || parsedAge <= 0 ||
-                        parsedCalories == null || parsedCalories <= 0 ||
-                        parsedBudget == null || parsedBudget < 0L
-                    ) {
-                        localError = "Periksa kembali data yang dimasukkan."
-                    } else {
-                        localError = null
-                        onSave(
-                            ProfileFormData(
-                                fullName = fullName.trim(),
-                                height = parsedHeight,
-                                currentWeight = parsedCurrentWeight,
-                                targetWeight = parsedTargetWeight,
-                                age = parsedAge,
-                                sex = sex,
-                                activityLevel = activityLevel,
-                                dailyCalorieTarget = parsedCalories,
-                                monthlyBudget = parsedBudget
-                            )
-                        )
-                    }
-                },
-                enabled = !isSaving,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.nutriButtonGreen
-                )
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Text("Simpan")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text("Batal")
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface
-    )
 }
 
-@Composable
-private fun ProfileEditField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    keyboardType: KeyboardType = KeyboardType.Text
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType)
-    )
+private fun formatActivityLabel(raw: String): String {
+    return when (raw.trim().lowercase(Locale.ROOT)) {
+        ProfileDomainLabels.ACTIVITY_SEDENTARY -> ProfileDomainLabels.ACTIVITY_SEDENTARY_DISPLAY
+        ProfileDomainLabels.ACTIVITY_LIGHT -> ProfileDomainLabels.ACTIVITY_LIGHT_DISPLAY
+        ProfileDomainLabels.ACTIVITY_MODERATE -> ProfileDomainLabels.ACTIVITY_MODERATE_DISPLAY
+        ProfileDomainLabels.ACTIVITY_ACTIVE -> ProfileDomainLabels.ACTIVITY_ACTIVE_DISPLAY
+        ProfileDomainLabels.ACTIVITY_VERY_ACTIVE_SPACE,
+        ProfileDomainLabels.ACTIVITY_VERY_ACTIVE_UNDERSCORE -> ProfileDomainLabels.ACTIVITY_VERY_ACTIVE_DISPLAY
+        else -> raw
+    }
 }
 
-// -----------------------------------------------------------------------------
-// FORMATTER
-// -----------------------------------------------------------------------------
+private fun formatProfileNumber(value: Int): String =
+    NumberFormat.getIntegerInstance(Locale.forLanguageTag(ProfileDisplayConfig.LOCALE_TAG)).format(value)
 
-private fun formatRupiah(amount: Long): String {
-    val formatted = amount.toString()
-        .reversed()
-        .chunked(3)
-        .joinToString(".")
-        .reversed()
-    return "Rp$formatted"
-}
+private fun formatRupiah(amount: Long): String =
+    NumberFormat.getCurrencyInstance(Locale.forLanguageTag(ProfileDisplayConfig.LOCALE_TAG)).apply {
+        maximumFractionDigits = ProfileDisplayConfig.CURRENCY_FRACTION_DIGITS
+    }.format(amount)
