@@ -273,7 +273,6 @@ fun ProfileScreen(
                     age = profile.age,
                     sex = profile.sex,
                     activityLevel = profile.activityLevel,
-                    dailyCalorieTarget = profile.dailyCalorieTarget,
                     monthlyBudget = profile.monthlyBudget
                 )
                 if (updatedEmail != profile.email || newPassword.isNotBlank()) {
@@ -297,7 +296,7 @@ fun ProfileScreen(
                     profileViewModel.clearMessages()
                 }
             },
-            onSave = { height, currentWeight, targetWeight, age, sex, activityLevel, dailyCalorieTarget, monthlyBudget ->
+            onSave = { height, currentWeight, targetWeight, age, sex, activityLevel, monthlyBudget ->
                 profileViewModel.updateProfile(
                     fullName = profile.fullName,
                     height = height,
@@ -306,7 +305,6 @@ fun ProfileScreen(
                     age = age,
                     sex = sex,
                     activityLevel = activityLevel,
-                    dailyCalorieTarget = dailyCalorieTarget,
                     monthlyBudget = monthlyBudget
                 )
             }

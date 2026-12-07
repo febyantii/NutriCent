@@ -79,6 +79,7 @@ import com.nutricent.app.viewmodel.LoginViewModel
 @Composable
 fun LoginScreen(
     onAuthSuccess: () -> Unit,
+    onGoogleAuthResult: (email: String, profileComplete: Boolean) -> Unit,
     onNavigateToRegister: (String) -> Unit,
     viewModel: LoginViewModel = viewModel()
 ) {
@@ -395,7 +396,7 @@ fun LoginScreen(
                         focusManager.clearFocus()
                         viewModel.signInWithGoogle(
                             context = context,
-                            onSuccess = onAuthSuccess
+                            onSuccess = onGoogleAuthResult
                         )
                     },
                     enabled = !viewModel.isLoading,
@@ -430,12 +431,14 @@ fun LoginScreen(
     }
 }
 
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun LoginScreenPreview() {
     NutriCentTheme {
         LoginScreen(
             onAuthSuccess = {},
+            onGoogleAuthResult = { _, _ -> },
             onNavigateToRegister = {}
         )
     }

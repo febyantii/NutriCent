@@ -80,6 +80,19 @@ fun AppNavHost(
                 onAuthSuccess = {
                     foodLogViewModel.onUserAuthenticated()
                     navController.navigateToHomeClearingAuth(Screen.Login.route)
+                },
+                onGoogleAuthResult = { email, profileComplete ->
+                    if (profileComplete) {
+                        foodLogViewModel.onUserAuthenticated()
+                        navController.navigateToHomeClearingAuth(Screen.Login.route)
+                    } else {
+                        navController.navigate(
+                            Screen.Register.createRoute(
+                                email = email,
+                                googleSignUp = true
+                            )
+                        )
+                    }
                 }
             )
         }
@@ -90,15 +103,22 @@ fun AppNavHost(
                 navArgument(Screen.Register.ARG_EMAIL) {
                     type = NavType.StringType
                     defaultValue = NavigationConfig.EMPTY_EMAIL
+                },
+                navArgument(Screen.Register.ARG_GOOGLE) {
+                    type = NavType.BoolType
+                    defaultValue = false
                 }
             )
         ) { backStackEntry ->
             val initialEmail = backStackEntry.arguments
                 ?.getString(Screen.Register.ARG_EMAIL)
                 .orEmpty()
+            val googleSignUp = backStackEntry.arguments
+                ?.getBoolean(Screen.Register.ARG_GOOGLE) ?: false
 
             RegisterScreen(
                 initialEmail = initialEmail,
+                googleSignUp = googleSignUp,
                 onBack = {
                     navController.popBackStack()
                 },

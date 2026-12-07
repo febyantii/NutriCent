@@ -42,6 +42,7 @@ import com.nutricent.app.viewmodel.RegisterViewModel
 @Composable
 fun RegisterScreen(
     initialEmail: String = "",
+    googleSignUp: Boolean = false,
     onBack: () -> Unit,
     onRegistrationSuccess: () -> Unit,
     viewModel: RegisterViewModel = viewModel()
@@ -149,7 +150,7 @@ fun RegisterScreen(
                     }
 
                     Text(
-                        text = "Create Account",
+                        text = if (googleSignUp) "Complete Your Profile" else "Create Account",
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.onBackground,
                         modifier = Modifier.align(Alignment.Center)
@@ -174,7 +175,7 @@ fun RegisterScreen(
 
                 // TITLE
                 Text(
-                    text = "Join NutriCent!",
+                    text = if (googleSignUp) "Almost There!" else "Join NutriCent!",
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.loginDarkGreen,
                     textAlign = TextAlign.Center
@@ -183,7 +184,10 @@ fun RegisterScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "Create your account and start your healthy journey with us.",
+                    text = if (googleSignUp)
+                        "Lengkapi data diri untuk mulai menggunakan NutriCent."
+                    else
+                        "Create your account and start your healthy journey with us.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -215,33 +219,35 @@ fun RegisterScreen(
                     onValueChange = viewModel::onEmailChange,
                     label = "Email Address",
                     keyboardType = KeyboardType.Email,
-                    enabled = !viewModel.isLoading
+                    enabled = !googleSignUp && !viewModel.isLoading
                 )
 
-                RegisterTextField(
-                    value = viewModel.password,
-                    onValueChange = viewModel::onPasswordChange,
-                    label = "Password",
-                    isPassword = true,
-                    passwordVisible = passwordVisible,
-                    onTogglePassword = {
-                        passwordVisible = !passwordVisible
-                    },
-                    enabled = !viewModel.isLoading
-                )
+                if (!googleSignUp) {
+                    RegisterTextField(
+                        value = viewModel.password,
+                        onValueChange = viewModel::onPasswordChange,
+                        label = "Password",
+                        isPassword = true,
+                        passwordVisible = passwordVisible,
+                        onTogglePassword = {
+                            passwordVisible = !passwordVisible
+                        },
+                        enabled = !viewModel.isLoading
+                    )
 
-                RegisterTextField(
-                    value = viewModel.confirmPassword,
-                    onValueChange = viewModel::onConfirmPasswordChange,
-                    label = "Confirm Password",
-                    isPassword = true,
-                    passwordVisible = confirmPasswordVisible,
-                    onTogglePassword = {
-                        confirmPasswordVisible = !confirmPasswordVisible
-                    },
-                    imeAction = ImeAction.Done,
-                    enabled = !viewModel.isLoading
-                )
+                    RegisterTextField(
+                        value = viewModel.confirmPassword,
+                        onValueChange = viewModel::onConfirmPasswordChange,
+                        label = "Confirm Password",
+                        isPassword = true,
+                        passwordVisible = confirmPasswordVisible,
+                        onTogglePassword = {
+                            confirmPasswordVisible = !confirmPasswordVisible
+                        },
+                        imeAction = ImeAction.Done,
+                        enabled = !viewModel.isLoading
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(28.dp))
 
@@ -375,7 +381,8 @@ fun RegisterScreen(
                         focusManager.clearFocus()
 
                         viewModel.register(
-                            onSuccess = onRegistrationSuccess
+                            onSuccess = onRegistrationSuccess,
+                            googleSignUp = googleSignUp
                         )
                     },
                     enabled = !viewModel.isLoading,
@@ -400,7 +407,7 @@ fun RegisterScreen(
                     } else {
 
                         Text(
-                            text = "Create Account",
+                            text = if (googleSignUp) "Complete Registration" else "Create Account",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }

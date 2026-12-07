@@ -151,7 +151,7 @@ class LoginViewModel : ViewModel() {
 
     fun signInWithGoogle(
         context: Context,
-        onSuccess: () -> Unit
+        onSuccess: (email: String, profileComplete: Boolean) -> Unit
     ) {
         if (isLoading) return
 
@@ -160,38 +160,57 @@ class LoginViewModel : ViewModel() {
         authError = null
         authMessage = null
 
+        // Keep OAuth, session waiting, profile lookup, and navigation in one job.
+        // A separate observer can immediately consume an old Authenticated StateFlow
+        // value before the newly launched OAuth flow has completed.
         googleSessionJob?.cancel()
         googleSessionJob = viewModelScope.launch {
             try {
-                authRepository.sessionStatus.first { status ->
-                    status is SessionStatus.Authenticated
+                android.util.Log.d("NutriCentAuth", "Google sign-in started")
+
+                // If Supabase already has a valid session, resolve that account.
+                // Otherwise start OAuth and wait for the callback to establish it.
+                if (authRepository.currentUserId() == null) {
+                    authRepository.loginWithGoogle()
+                    authRepository.sessionStatus.first { status ->
+                        status is SessionStatus.Authenticated
+                    }
                 }
 
                 val userId = authRepository.currentUserId()
                     ?: throw IllegalStateException(
-                        "User ID tidak ditemukan setelah login Google."
+                        "OAuth selesai tetapi session Supabase tidak ditemukan."
                     )
 
-                scheduleUserSync(context, userId)
+                val email = authRepository.currentUserEmail().orEmpty()
+                android.util.Log.d(
+                    "NutriCentAuth",
+                    "Supabase session ready; checking profile for userId=$userId"
+                )
+
+                val profileComplete = authRepository.hasCompleteProfile()
+
+                android.util.Log.d(
+                    "NutriCentAuth",
+                    "Profile check completed: profileComplete=$profileComplete"
+                )
+
+                if (profileComplete) {
+                    scheduleUserSync(context, userId)
+                }
+
                 resetFormState()
-                onSuccess()
+                onSuccess(email, profileComplete)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                android.util.Log.e(
+                    "NutriCentAuth",
+                    "Google authentication/profile check failed",
+                    e
+                )
                 authError = mapAuthError(e)
             } finally {
-                isLoading = false
-            }
-        }
-
-        viewModelScope.launch {
-            try {
-                authRepository.loginWithGoogle()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                googleSessionJob?.cancel()
-                authError = mapAuthError(e)
                 isLoading = false
             }
         }

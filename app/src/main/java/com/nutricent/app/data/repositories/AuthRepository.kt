@@ -3,6 +3,8 @@ package com.nutricent.app.data.repositories
 import android.content.Context
 import com.nutricent.app.data.model.SignUpProfile
 import com.nutricent.app.data.remote.SupabaseClientProvider
+import com.nutricent.app.data.remote.SupabaseUserService
+import com.nutricent.app.data.remote.dto.ProfileRemoteDto
 import com.nutricent.app.data.workers.SyncScheduler
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
@@ -21,6 +23,7 @@ sealed interface SignUpResult {
 class AuthRepository {
 
     private val supabase = SupabaseClientProvider.client
+    private val userService = SupabaseUserService()
 
     val sessionStatus: StateFlow<SessionStatus>
         get() = supabase.auth.sessionStatus
@@ -89,6 +92,50 @@ class AuthRepository {
         }
 
         supabase.auth.signOut()
+    }
+
+    fun currentUserEmail(): String? {
+        return supabase.auth.currentSessionOrNull()?.user?.email
+    }
+
+    suspend fun hasCompleteProfile(): Boolean {
+        val userId = currentUserId() ?: return false
+        val profile = userService.getProfile(userId) ?: return false
+
+        return profile.fullName.isNotBlank() &&
+                profile.height != null &&
+                profile.currentWeight != null &&
+                profile.targetWeight != null &&
+                profile.age != null &&
+                profile.sex != null &&
+                profile.sex in listOf("male", "female") &&
+                profile.activityLevel != null &&
+                profile.activityLevel in listOf("sedentary", "light", "moderate", "active") &&
+                profile.monthlyBudget != null
+    }
+
+    suspend fun completeGoogleProfile(profile: SignUpProfile) {
+        val session = supabase.auth.currentSessionOrNull()
+            ?: throw IllegalStateException("Sesi Google tidak ditemukan. Silakan login kembali.")
+
+        val userId = session.user?.id
+            ?: throw IllegalStateException("User ID Google tidak ditemukan.")
+
+        userService.upsertProfile(
+            ProfileRemoteDto(
+                id = userId,
+                fullName = profile.fullName,
+                email = session.user?.email,
+                height = profile.height,
+                currentWeight = profile.currentWeight,
+                targetWeight = profile.targetWeight,
+                age = profile.age,
+                sex = profile.sex,
+                activityLevel = profile.activityLevel,
+                dailyCalorieTarget = profile.dailyCalorieTarget,
+                monthlyBudget = profile.monthlyBudget
+            )
+        )
     }
 
     fun currentUserId(): String? {

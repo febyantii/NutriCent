@@ -11,6 +11,7 @@ import com.nutricent.app.data.local.entities.UserEntity
 import com.nutricent.app.data.repositories.AuthRepository
 import com.nutricent.app.data.repositories.UserRepository
 import com.nutricent.app.data.workers.SyncScheduler
+import com.nutricent.app.util.HealthTargetCalculator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -89,7 +90,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         age: Int,
         sex: String,
         activityLevel: String,
-        dailyCalorieTarget: Int,
         monthlyBudget: Long
     ) {
         val userId = activeUserId ?: authRepository.currentUserId()
@@ -113,7 +113,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             age = age,
             sex = sex,
             activityLevel = activityLevel,
-            dailyCalorieTarget = dailyCalorieTarget,
             monthlyBudget = monthlyBudget
         )
 
@@ -137,7 +136,14 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
                     age = age,
                     sex = sex,
                     activityLevel = activityLevel,
-                    dailyCalorieTarget = dailyCalorieTarget,
+                    dailyCalorieTarget = HealthTargetCalculator.calculate(
+                        currentWeightKg = currentWeight,
+                        targetWeightKg = targetWeight,
+                        heightCm = height,
+                        ageYears = age,
+                        sex = sex,
+                        activityLevel = activityLevel
+                    ).targetCalories,
                     monthlyBudget = monthlyBudget
                 )
 
@@ -200,7 +206,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         age: Int,
         sex: String,
         activityLevel: String,
-        dailyCalorieTarget: Int,
         monthlyBudget: Long
     ): String? {
         if (fullName.isBlank()) return "Nama lengkap tidak boleh kosong."
@@ -216,9 +221,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
         if (age !in 1..120) return "Umur harus antara 1 dan 120 tahun."
         if (sex.isBlank()) return "Jenis kelamin harus dipilih."
         if (activityLevel.isBlank()) return "Tingkat aktivitas harus dipilih."
-        if (dailyCalorieTarget !in 1..10000) {
-            return "Target kalori harian harus antara 1 dan 10.000 kcal."
-        }
         if (monthlyBudget < 0L) return "Budget bulanan tidak boleh negatif."
         return null
     }

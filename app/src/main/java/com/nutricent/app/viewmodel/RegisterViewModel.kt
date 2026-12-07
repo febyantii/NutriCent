@@ -11,10 +11,10 @@ import com.nutricent.app.data.model.SignUpProfile
 import com.nutricent.app.data.repositories.AuthRepository
 import com.nutricent.app.data.repositories.SignUpResult
 import com.nutricent.app.util.Validators
+import com.nutricent.app.util.HealthTargetCalculator
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 import android.util.Log
 
@@ -141,7 +141,8 @@ class RegisterViewModel : ViewModel() {
     // REGISTER
 
     fun register(
-        onSuccess: () -> Unit
+        onSuccess: () -> Unit,
+        googleSignUp: Boolean = false
     ) {
 
         if (isLoading) return
@@ -160,14 +161,16 @@ class RegisterViewModel : ViewModel() {
             return
         }
 
-        Validators.validatePassword(password)?.let {
-            errorMessage = it
-            return
-        }
+        if (!googleSignUp) {
+            Validators.validatePassword(password)?.let {
+                errorMessage = it
+                return
+            }
 
-        if (confirmPassword != password) {
-            errorMessage = "Konfirmasi password tidak cocok."
-            return
+            if (confirmPassword != password) {
+                errorMessage = "Konfirmasi password tidak cocok."
+                return
+            }
         }
 
         val heightValue = height.replace(',', '.').toDoubleOrNull()
@@ -220,13 +223,14 @@ class RegisterViewModel : ViewModel() {
 
         // CALCULATE DAILY CALORIE TARGET
 
-        val calorieTarget = calculateDailyCalories(
-            weight = weightValue,
-            height = heightValue,
-            age = ageValue,
+        val calorieTarget = HealthTargetCalculator.calculate(
+            currentWeightKg = weightValue,
+            targetWeightKg = targetValue,
+            heightCm = heightValue,
+            ageYears = ageValue,
             sex = sex,
             activityLevel = activityLevel
-        )
+        ).targetCalories
 
         // PROFILE DATA
 
@@ -248,7 +252,12 @@ class RegisterViewModel : ViewModel() {
 
             try {
 
-                when (
+                if (googleSignUp) {
+                    authRepository.completeGoogleProfile(profile)
+                    password = ""
+                    confirmPassword = ""
+                    onSuccess()
+                } else when (
                     authRepository.signUp(
                         email = email.trim(),
                         password = password,
@@ -292,40 +301,6 @@ class RegisterViewModel : ViewModel() {
                 isLoading = false
             }
         }
-    }
-
-    // ESTIMATED CALORIE CALCULATION
-    // Mifflin-St Jeor BMR x activity multiplier.
-    // Ini adalah estimasi kebutuhan kalori pemeliharaan,
-    // bukan rekomendasi medis atau target defisit.
-
-    private fun calculateDailyCalories(
-        weight: Double,
-        height: Double,
-        age: Int,
-        sex: String,
-        activityLevel: String
-    ): Int {
-
-        val bmr = if (sex == "male") {
-            (10 * weight) +
-                    (6.25 * height) -
-                    (5 * age) + 5
-        } else {
-            (10 * weight) +
-                    (6.25 * height) -
-                    (5 * age) - 161
-        }
-
-        val activityMultiplier = when (activityLevel) {
-            "sedentary" -> 1.2
-            "light" -> 1.375
-            "moderate" -> 1.55
-            "active" -> 1.725
-            else -> 1.2
-        }
-
-        return (bmr * activityMultiplier).roundToInt()
     }
 
     private fun mapAuthError(exception: Exception): String {

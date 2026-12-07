@@ -11,11 +11,13 @@ sealed class Screen(val route: String) {
 
     data object Login : Screen("login")
 
-    data object Register : Screen("register?email={email}") {
+    data object Register : Screen("register?email={email}&google={google}") {
         const val ARG_EMAIL = "email"
 
-        fun createRoute(email: String = ""): String {
-            return "register?email=${Uri.encode(email)}"
+        const val ARG_GOOGLE = "google"
+
+        fun createRoute(email: String = "", googleSignUp: Boolean = false): String {
+            return "register?email=${Uri.encode(email)}&google=$googleSignUp"
         }
     }
 

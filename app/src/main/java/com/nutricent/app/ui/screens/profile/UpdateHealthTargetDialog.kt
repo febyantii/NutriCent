@@ -53,6 +53,7 @@ import com.nutricent.app.ui.theme.nutriBorderColor
 import com.nutricent.app.ui.theme.nutriButtonGreen
 import com.nutricent.app.ui.theme.nutriDarkGreen
 import com.nutricent.app.ui.theme.nutriScreenBackground
+import com.nutricent.app.util.HealthTargetCalculator
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -70,12 +71,9 @@ private object HealthBounds {
     const val CM_PER_METER = 100.0
     const val MIN_AGE_YEARS = 10
     const val MAX_AGE_YEARS = 120
-    const val MIN_CALORIES = 500
-    const val MAX_CALORIES = 10_000
     const val MIN_BUDGET = 0L
 
     const val MAX_AGE_DIGITS = 3
-    const val MAX_CALORIE_DIGITS = 5
     const val MAX_BUDGET_DIGITS = 12
     const val MAX_DECIMAL_CHARS = 6
     const val DECIMAL_FRACTION_DIGITS = 1
@@ -101,7 +99,7 @@ private object HealthCopy {
     const val LABEL_AGE = "Umur (tahun)"
     const val LABEL_SEX = "Jenis Kelamin"
     const val LABEL_ACTIVITY = "Tingkat Aktivitas Harian"
-    const val LABEL_DAILY_CALORIES = "Target Kalori Harian (kcal)"
+    const val LABEL_DAILY_CALORIES = "Estimasi Target Kalori Harian"
     const val LABEL_MONTHLY_BUDGET = "Budget Makan Bulanan"
     const val LABEL_BMI_PREVIEW = "Estimasi BMI Baru"
 
@@ -207,7 +205,6 @@ fun UpdateHealthTargetScreen(
         age: Int,
         sex: String,
         activityLevel: String,
-        dailyCalorieTarget: Int,
         monthlyBudget: Long
     ) -> Unit
 ) {
@@ -231,9 +228,6 @@ fun UpdateHealthTargetScreen(
     var selectedActivity by remember(profile.id, profile.activityLevel) {
         mutableStateOf(ActivityOption.fromRaw(profile.activityLevel))
     }
-    var calorieTargetText by remember(profile.id, profile.dailyCalorieTarget) {
-        mutableStateOf(profile.dailyCalorieTarget.toString())
-    }
     var monthlyBudgetText by remember(profile.id, profile.monthlyBudget) {
         mutableStateOf(profile.monthlyBudget.toString())
     }
@@ -254,12 +248,31 @@ fun UpdateHealthTargetScreen(
         HealthBounds.ZERO_DOUBLE
     }
 
+    val parsedTargetWeight = parseLocalizedDecimal(targetWeightText)
+    val parsedAge = ageText.toIntOrNull()
+    val calorieEstimate = if (
+        parsedCurrentWeight > 0.0 &&
+        parsedTargetWeight != null && parsedTargetWeight > 0.0 &&
+        parsedHeight > 0.0 &&
+        parsedAge != null
+    ) {
+        runCatching {
+            HealthTargetCalculator.calculate(
+                currentWeightKg = parsedCurrentWeight,
+                targetWeightKg = parsedTargetWeight,
+                heightCm = parsedHeight,
+                ageYears = parsedAge,
+                sex = selectedSex.code,
+                activityLevel = selectedActivity.code
+            )
+        }.getOrNull()
+    } else null
+
     fun submitForm() {
         val cw = parseLocalizedDecimal(currentWeightText)
         val tw = parseLocalizedDecimal(targetWeightText)
         val h = parseLocalizedDecimal(heightText)
         val age = ageText.toIntOrNull()
-        val cal = calorieTargetText.toIntOrNull()
         val budget = monthlyBudgetText.toLongOrNull()
 
         when {
@@ -295,20 +308,12 @@ fun UpdateHealthTargetScreen(
                     unit = HealthCopy.UNIT_YEAR
                 )
             }
-            cal == null || cal !in HealthBounds.MIN_CALORIES..HealthBounds.MAX_CALORIES -> {
-                localError = HealthCopy.rangeError(
-                    fieldLabel = HealthCopy.LABEL_DAILY_CALORIES,
-                    minText = formatInteger(HealthBounds.MIN_CALORIES, localeId),
-                    maxText = formatInteger(HealthBounds.MAX_CALORIES, localeId),
-                    unit = HealthCopy.UNIT_KCAL
-                )
-            }
             budget == null || budget < HealthBounds.MIN_BUDGET -> {
                 localError = HealthCopy.ERR_NEGATIVE_BUDGET
             }
             else -> {
                 localError = null
-                onSave(h, cw, tw, age, selectedSex.code, selectedActivity.code, cal, budget)
+                onSave(h, cw, tw, age, selectedSex.code, selectedActivity.code, budget)
             }
         }
     }
@@ -424,20 +429,36 @@ fun UpdateHealthTargetScreen(
                         color = MaterialTheme.colorScheme.homeGreenSoft,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = HealthCopy.LABEL_BMI_PREVIEW,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.homeTextSecondary
-                            )
-                            Text(
-                                text = HealthCopy.bmiPreviewValue(formatDecimalInput(previewBmi, localeId)),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.nutriDarkGreen
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = HealthCopy.LABEL_BMI_PREVIEW,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.homeTextSecondary
+                                )
+                                Text(
+                                    text = HealthCopy.bmiPreviewValue(formatDecimalInput(previewBmi, localeId)),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.nutriDarkGreen
+                                )
+                            }
+                            calorieEstimate?.let {
+                                Text(
+                                    text = if (parsedAge != null && parsedAge < 18) {
+                                        "Kategori BMI dewasa tidak digunakan untuk usia di bawah 18 tahun."
+                                    } else {
+                                        "Kategori: ${it.bmiCategory}"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.homeTextSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -537,35 +558,48 @@ fun UpdateHealthTargetScreen(
             }
 
             HealthFormCard(title = HealthCopy.SECTION_CALORIES_BUDGET) {
-                val sampleCalories = formatInteger(
-                    profile.dailyCalorieTarget.coerceAtLeast(HealthBounds.MIN_CALORIES),
-                    localeId
-                )
                 val sampleBudget = formatInteger(
-                    profile.monthlyBudget.coerceAtLeast(HealthBounds.MIN_BUDGET).toInt(),
+                    profile.monthlyBudget.coerceAtLeast(HealthBounds.MIN_BUDGET)
+                        .coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                     localeId
                 )
 
-                OutlinedTextField(
-                    value = calorieTargetText,
-                    onValueChange = {
-                        calorieTargetText = it.filter(Char::isDigit).take(HealthBounds.MAX_CALORIE_DIGITS)
-                        localError = null
-                    },
-                    label = { Text(HealthCopy.LABEL_DAILY_CALORIES, style = MaterialTheme.typography.labelMedium) },
-                    placeholder = {
-                        Text(
-                            text = HealthCopy.examplePlaceholder(sampleCalories),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
+                Surface(
                     shape = MaterialTheme.shapes.medium,
-                    colors = fieldColors,
+                    color = MaterialTheme.colorScheme.homeGreenSoft,
                     modifier = Modifier.fillMaxWidth()
-                )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = HealthCopy.LABEL_DAILY_CALORIES,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.nutriDarkGreen
+                        )
+                        Text(
+                            text = calorieEstimate?.let {
+                                "${formatInteger(it.targetCalories, localeId)} ${HealthCopy.UNIT_KCAL}/hari"
+                            } ?: "Lengkapi data kesehatan untuk menghitung target kalori otomatis.",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.nutriDarkGreen
+                        )
+                        Text(
+                            text = calorieEstimate?.goalDescription
+                                ?: "Perhitungan menggunakan berat, tinggi, umur, jenis kelamin, aktivitas, dan target berat.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.homeTextSecondary
+                        )
+                        calorieEstimate?.let {
+                            Text(
+                                text = "Estimasi kebutuhan pemeliharaan: ${formatInteger(it.maintenanceCalories, localeId)} kcal/hari",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.homeTextSecondary
+                            )
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = monthlyBudgetText,
