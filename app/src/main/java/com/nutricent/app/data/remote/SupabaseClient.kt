@@ -4,6 +4,7 @@ import com.nutricent.app.BuildConfig
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.storage.Storage
 
 object SupabaseClientProvider {
 
@@ -24,7 +25,9 @@ object SupabaseClientProvider {
                 scheme = "com.nutricent.app"
                 host = "login-callback"
             }
+
             install(Postgrest)
+            install(Storage)
         }
     }
 }

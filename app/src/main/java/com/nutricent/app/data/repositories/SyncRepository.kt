@@ -4,6 +4,7 @@ package com.nutricent.app.data.repositories
 import com.nutricent.app.data.remote.SupabaseFoodService
 import com.nutricent.app.data.remote.SupabaseUserService
 import com.nutricent.app.data.remote.SupabaseWeightService
+import com.nutricent.app.data.remote.SupabaseStorageService
 import com.nutricent.app.data.remote.toRemoteDto
 import com.nutricent.app.data.remote.toEntity
 import kotlinx.coroutines.CancellationException
@@ -14,7 +15,8 @@ class SyncRepository(
     private val weightRepository: WeightRepository,
     private val foodService: SupabaseFoodService,
     private val userService: SupabaseUserService,
-    private val weightService: SupabaseWeightService
+    private val weightService: SupabaseWeightService,
+    private val storageService: SupabaseStorageService
 ) {
 
     /**
@@ -32,14 +34,44 @@ class SyncRepository(
         var failed = 0
 
         // =====================================
-        // 1. PUSH FOOD LOGS
+        // 1. PUSH FOOD LOGS + UPLOAD FOOD IMAGE
         // =====================================
 
         val pendingFoods = foodRepository.getPendingSync(userId)
 
         for (food in pendingFoods) {
             try {
-                foodService.upsertFood(food.toRemoteDto())
+                var imageUrl = food.imageUrl
+
+                // Upload hanya jika masih berupa path lokal
+                if (!imageUrl.isNullOrBlank() &&
+                    !imageUrl.startsWith("http://") &&
+                    !imageUrl.startsWith("https://")
+                ) {
+                    val uploadedUrl = storageService.uploadFoodImage(
+                        userId = userId,
+                        foodId = food.id,
+                        localPath = imageUrl
+                    )
+
+                    if (!uploadedUrl.isNullOrBlank()) {
+                        imageUrl = uploadedUrl
+
+                        // Update URL foto di Room
+                        foodRepository.updateFoodImageUrl(
+                            id = food.id,
+                            userId = userId,
+                            imageUrl = uploadedUrl
+                        )
+                    }
+                }
+
+                // Kirim food log ke Supabase
+                foodService.upsertFood(
+                    food.copy(
+                        imageUrl = imageUrl
+                    ).toRemoteDto()
+                )
 
                 foodRepository.markAsSynced(
                     id = food.id,
@@ -52,7 +84,10 @@ class SyncRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                foodRepository.markAsFailed(food.id, userId)
+                foodRepository.markAsFailed(
+                    food.id,
+                    userId
+                )
                 failed++
             }
         }
@@ -65,7 +100,9 @@ class SyncRepository(
 
         for (weight in pendingWeights) {
             try {
-                weightService.upsertWeightLog(weight.toRemoteDto())
+                weightService.upsertWeightLog(
+                    weight.toRemoteDto()
+                )
 
                 weightRepository.markAsSynced(
                     id = weight.id,
@@ -78,7 +115,10 @@ class SyncRepository(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                weightRepository.markAsFailed(weight.id, userId)
+                weightRepository.markAsFailed(
+                    weight.id,
+                    userId
+                )
                 failed++
             }
         }
@@ -94,7 +134,9 @@ class SyncRepository(
 
         if (user != null) {
             try {
-                userService.upsertProfile(user.toRemoteDto())
+                userService.upsertProfile(
+                    user.toRemoteDto()
+                )
 
                 userRepository.markAsSynced(
                     userId = user.id,
@@ -118,6 +160,7 @@ class SyncRepository(
 
         try {
             pullAll(userId)
+
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

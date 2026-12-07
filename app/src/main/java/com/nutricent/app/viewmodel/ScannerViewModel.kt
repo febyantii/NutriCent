@@ -1,3 +1,4 @@
+
 package com.nutricent.app.viewmodel
 
 import android.content.Context
@@ -5,14 +6,18 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+
 import com.nutricent.app.data.local.AppDatabase
 import com.nutricent.app.data.local.entities.FoodLogEntity
 import com.nutricent.app.data.remote.GeminiFoodService
 import com.nutricent.app.data.repositories.AuthRepository
 import com.nutricent.app.data.repositories.FoodRepository
+import com.nutricent.app.data.workers.SyncScheduler
+
 import com.nutricent.app.model.MealType
 import com.nutricent.app.model.NutritionResult
 import com.nutricent.app.util.ImageHelper
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -43,50 +49,87 @@ class ScannerViewModel(
     private val _uiState = MutableStateFlow(ScannerUiState())
     val uiState: StateFlow<ScannerUiState> = _uiState.asStateFlow()
 
-    fun onPhotoCaptured(context: Context, bitmap: Bitmap) {
+    // =====================================
+    // CAMERA
+    // =====================================
+
+    fun onPhotoCaptured(
+        context: Context,
+        bitmap: Bitmap
+    ) {
         viewModelScope.launch {
+
             val savedPath = withContext(Dispatchers.IO) {
-                ImageHelper.saveBitmapToInternalStorage(context, bitmap)
+                ImageHelper.saveBitmapToInternalStorage(
+                    context,
+                    bitmap
+                )
             }
+
             if (savedPath != null) {
                 _uiState.update {
                     it.copy(
                         capturedImagePath = savedPath,
                         analysisError = null,
                         nutritionResult = null,
-                        isAnalysisCompleted = false
+                        isAnalysisCompleted = false,
+                        saveSuccess = false,
+                        saveError = null
                     )
                 }
             } else {
                 _uiState.update {
-                    it.copy(analysisError = "Gagal menyimpan foto sementara.")
+                    it.copy(
+                        analysisError = "Gagal menyimpan foto sementara."
+                    )
                 }
             }
         }
     }
 
-    fun onGalleryImageSelected(context: Context, uri: Uri?) {
+    // =====================================
+    // GALLERY
+    // =====================================
+
+    fun onGalleryImageSelected(
+        context: Context,
+        uri: Uri?
+    ) {
         if (uri == null) return
+
         viewModelScope.launch {
+
             val savedPath = withContext(Dispatchers.IO) {
-                ImageHelper.saveUriToInternalStorage(context, uri)
+                ImageHelper.saveUriToInternalStorage(
+                    context,
+                    uri
+                )
             }
+
             if (savedPath != null) {
                 _uiState.update {
                     it.copy(
                         capturedImagePath = savedPath,
                         analysisError = null,
                         nutritionResult = null,
-                        isAnalysisCompleted = false
+                        isAnalysisCompleted = false,
+                        saveSuccess = false,
+                        saveError = null
                     )
                 }
             } else {
                 _uiState.update {
-                    it.copy(analysisError = "Gagal memuat foto dari galeri.")
+                    it.copy(
+                        analysisError = "Gagal memuat foto dari galeri."
+                    )
                 }
             }
         }
     }
+
+    // =====================================
+    // RETAKE PHOTO
+    // =====================================
 
     fun retakePhoto() {
         _uiState.update {
@@ -95,20 +138,32 @@ class ScannerViewModel(
                 isAnalyzing = false,
                 analysisError = null,
                 nutritionResult = null,
-                isAnalysisCompleted = false
+                isAnalysisCompleted = false,
+                saveSuccess = false,
+                saveError = null
             )
         }
     }
 
     fun clearAnalysisError() {
-        _uiState.update { it.copy(analysisError = null) }
+        _uiState.update {
+            it.copy(analysisError = null)
+        }
     }
 
+    // =====================================
+    // ANALYZE FOOD
+    // =====================================
+
     fun analyzeCurrentPhoto() {
-        val imagePath = _uiState.value.capturedImagePath ?: return
+
+        val imagePath = _uiState.value.capturedImagePath
+            ?: return
+
         if (_uiState.value.isAnalyzing) return
 
         viewModelScope.launch {
+
             _uiState.update {
                 it.copy(
                     isAnalyzing = true,
@@ -125,7 +180,8 @@ class ScannerViewModel(
                 _uiState.update {
                     it.copy(
                         isAnalyzing = false,
-                        analysisError = "Gagal memproses gambar sebelum dikirim ke AI."
+                        analysisError =
+                            "Gagal memproses gambar sebelum dikirim ke AI."
                     )
                 }
                 return@launch
@@ -136,6 +192,7 @@ class ScannerViewModel(
             }
 
             result.fold(
+
                 onSuccess = { nutrition ->
                     _uiState.update {
                         it.copy(
@@ -146,11 +203,13 @@ class ScannerViewModel(
                         )
                     }
                 },
+
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(
                             isAnalyzing = false,
-                            analysisError = error.message ?: "Terjadi kesalahan saat menganalisis foto."
+                            analysisError = error.message
+                                ?: "Terjadi kesalahan saat menganalisis foto."
                         )
                     }
                 }
@@ -159,8 +218,14 @@ class ScannerViewModel(
     }
 
     fun consumeNavigationEvent() {
-        _uiState.update { it.copy(isAnalysisCompleted = false) }
+        _uiState.update {
+            it.copy(isAnalysisCompleted = false)
+        }
     }
+
+    // =====================================
+    // SAVE SCANNED FOOD
+    // =====================================
 
     fun saveScannedFood(
         context: Context,
@@ -175,29 +240,66 @@ class ScannerViewModel(
         notes: String,
         isHomemade: Boolean
     ) {
-        if (_uiState.value.isSaving || _uiState.value.saveSuccess) return
+
+        if (_uiState.value.isSaving ||
+            _uiState.value.saveSuccess
+        ) {
+            return
+        }
 
         val userId = authRepository.currentUserId()
+
         if (userId.isNullOrBlank()) {
             _uiState.update {
-                it.copy(saveError = "Sesi pengguna tidak ditemukan. Silakan login ulang.")
+                it.copy(
+                    saveError =
+                        "Sesi pengguna tidak ditemukan. Silakan login ulang."
+                )
             }
             return
         }
 
         if (foodName.isBlank()) {
             _uiState.update {
-                it.copy(saveError = "Nama makanan tidak boleh kosong.")
+                it.copy(
+                    saveError = "Nama makanan tidak boleh kosong."
+                )
             }
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, saveError = null) }
+
+            _uiState.update {
+                it.copy(
+                    isSaving = true,
+                    saveError = null
+                )
+            }
+
             try {
-                val database = AppDatabase.getDatabase(context.applicationContext)
-                val foodRepository = FoodRepository(database.foodLogDao())
-                val epochMillis = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+                val imagePath = _uiState.value.capturedImagePath
+
+                // Foto wajib tersedia untuk hasil scan yang memakai foto.
+                if (imagePath.isNullOrBlank()) {
+                    throw IllegalStateException(
+                        "Foto makanan belum tersedia. Ambil foto atau pilih dari galeri."
+                    )
+                }
+
+                val database = AppDatabase.getDatabase(
+                    context.applicationContext
+                )
+
+                val foodRepository = FoodRepository(
+                    database.foodLogDao()
+                )
+
+                val epochMillis = date
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
 
                 val entity = FoodLogEntity(
                     id = UUID.randomUUID().toString(),
@@ -210,34 +312,54 @@ class ScannerViewModel(
                     fat = fat.coerceAtLeast(0).toDouble(),
                     price = price.coerceAtLeast(0),
                     notes = notes.trim(),
-                    consumedAt = epochMillis,
-                    imageUrl = _uiState.value.capturedImagePath,
+
+                    // Simpan path foto lokal terlebih dahulu.
+                    imageUrl = imagePath,
+
                     isHomemade = isHomemade,
+                    consumedAt = epochMillis,
+                    createdAt = System.currentTimeMillis(),
                     updatedAt = System.currentTimeMillis(),
                     syncStatus = "PENDING",
                     isDeleted = false
                 )
 
+                // Simpan ke Room.
                 withContext(Dispatchers.IO) {
                     foodRepository.addFood(entity)
                 }
 
+                // Jadwalkan upload ke Supabase melalui WorkManager.
+                SyncScheduler.scheduleOneTimeSync(
+                    context = context.applicationContext,
+                    userId = userId
+                )
+
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        saveSuccess = true
+                        saveSuccess = true,
+                        saveError = null
                     )
                 }
+
             } catch (e: Exception) {
+
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        saveError = "Gagal menyimpan data makanan: ${e.message}"
+                        saveSuccess = false,
+                        saveError =
+                            "Gagal menyimpan data makanan: ${e.message}"
                     )
                 }
             }
         }
     }
+
+    // =====================================
+    // RESET
+    // =====================================
 
     fun resetState() {
         _uiState.value = ScannerUiState()

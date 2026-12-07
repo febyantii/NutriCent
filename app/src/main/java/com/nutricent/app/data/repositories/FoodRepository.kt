@@ -79,4 +79,16 @@ class FoodRepository(
             else -> Unit
         }
     }
+
+    suspend fun updateFoodImageUrl(
+        id: String,
+        userId: String,
+        imageUrl: String
+    ) {
+        foodLogDao.updateFoodImageUrl(
+            id = id,
+            userId = userId,
+            imageUrl = imageUrl
+        )
+    }
 }

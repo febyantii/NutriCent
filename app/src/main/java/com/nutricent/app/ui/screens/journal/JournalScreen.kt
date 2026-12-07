@@ -85,6 +85,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import java.io.File
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nutricent.app.R
 import com.nutricent.app.model.FoodLog
@@ -824,14 +826,22 @@ private fun JournalFoodCard(
                         .clickable { onCardClick() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(id = food.imageRes),
+                    AsyncImage(
+                        model = food.imageUrl?.takeIf { it.isNotBlank() }?.let { image ->
+                            if (image.startsWith("http://") || image.startsWith("https://")) {
+                                image
+                            } else {
+                                File(image)
+                            }
+                        } ?: food.imageRes,
                         contentDescription = food.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(64.dp)
                             .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.journalMint)
+                            .background(MaterialTheme.colorScheme.journalMint),
+                        error = painterResource(id = food.imageRes),
+                        fallback = painterResource(id = food.imageRes)
                     )
 
                     Spacer(Modifier.width(12.dp))

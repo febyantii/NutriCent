@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.nutricent.app.R
@@ -14,12 +16,44 @@ private object TypographyConfig {
     const val DEFAULT_LETTER_SPACING = 0.0
 }
 
+/*
+ * Plus Jakarta Sans yang dipakai NutriCent adalah VARIABLE FONT.
+ * Karena itu setiap weight perlu diberi nilai axis 'wght' secara eksplisit.
+ * Kalau tidak, semua deklarasi bisa terlihat seperti Regular sehingga
+ * judul, subjudul, dan isi tampak sama-sama tipis.
+ */
+@OptIn(ExperimentalTextApi::class)
 val NutriCentFontFamily: FontFamily = FontFamily(
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Normal),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Medium),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.SemiBold),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.Bold),
-    Font(resId = R.font.plus_jakarta_sans, weight = FontWeight.ExtraBold)
+    Font(
+        resId = R.font.plus_jakarta_sans,
+        weight = FontWeight.ExtraLight,
+        variationSettings = FontVariation.Settings(FontVariation.weight(200))
+    ),
+    Font(
+        resId = R.font.plus_jakarta_sans,
+        weight = FontWeight.Normal,
+        variationSettings = FontVariation.Settings(FontVariation.weight(400))
+    ),
+    Font(
+        resId = R.font.plus_jakarta_sans,
+        weight = FontWeight.Medium,
+        variationSettings = FontVariation.Settings(FontVariation.weight(500))
+    ),
+    Font(
+        resId = R.font.plus_jakarta_sans,
+        weight = FontWeight.SemiBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(600))
+    ),
+    Font(
+        resId = R.font.plus_jakarta_sans,
+        weight = FontWeight.Bold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(700))
+    ),
+    Font(
+        resId = R.font.plus_jakarta_sans,
+        weight = FontWeight.ExtraBold,
+        variationSettings = FontVariation.Settings(FontVariation.weight(800))
+    )
 )
 
 private fun style(
@@ -35,24 +69,33 @@ private fun style(
     letterSpacing = spacing.sp
 )
 
+/*
+ * Hierarki tipografi:
+ * - Headline: tegas untuk judul halaman dan section utama.
+ * - Title: semi-bold untuk nama makanan, kartu, dan subjudul.
+ * - Body: regular agar paragraf tetap nyaman dibaca.
+ * - Label: medium/semi-bold untuk tombol, chip, dan metadata.
+ */
 val NutriCentTypography = Typography(
-    displaySmall = style(FontWeight.ExtraBold, 34, 42, -0.5),
+    displayLarge = style(FontWeight.ExtraBold, 40, 48, -0.8),
+    displayMedium = style(FontWeight.ExtraBold, 36, 44, -0.6),
+    displaySmall = style(FontWeight.ExtraBold, 32, 40, -0.5),
 
-    headlineLarge = style(FontWeight.ExtraBold, 30, 38, -0.3),
+    headlineLarge = style(FontWeight.Bold, 28, 36, -0.4),
     headlineMedium = style(FontWeight.Bold, 24, 32, -0.2),
-    headlineSmall = style(FontWeight.Bold, 21, 28),
+    headlineSmall = style(FontWeight.SemiBold, 21, 28, -0.1),
 
     titleLarge = style(FontWeight.Bold, 19, 26),
-    titleMedium = style(FontWeight.SemiBold, 17, 24, 0.1),
-    titleSmall = style(FontWeight.SemiBold, 15, 22, 0.1),
+    titleMedium = style(FontWeight.SemiBold, 16, 24, 0.05),
+    titleSmall = style(FontWeight.SemiBold, 14, 20, 0.1),
 
-    bodyLarge = style(FontWeight.Normal, 16, 24, 0.2),
-    bodyMedium = style(FontWeight.Normal, 15, 22, 0.2),
-    bodySmall = style(FontWeight.Normal, 13, 19, 0.25),
+    bodyLarge = style(FontWeight.Normal, 16, 25, 0.1),
+    bodyMedium = style(FontWeight.Normal, 14, 22, 0.15),
+    bodySmall = style(FontWeight.Normal, 12, 18, 0.2),
 
-    labelLarge = style(FontWeight.SemiBold, 15, 20, 0.1),
-    labelMedium = style(FontWeight.Medium, 13, 18, 0.3),
-    labelSmall = style(FontWeight.Medium, 12, 16, 0.35)
+    labelLarge = style(FontWeight.SemiBold, 14, 20, 0.05),
+    labelMedium = style(FontWeight.Medium, 12, 18, 0.2),
+    labelSmall = style(FontWeight.Medium, 11, 16, 0.25)
 )
 
 private fun TextUnit.scaleBy(multiplier: Float): TextUnit {

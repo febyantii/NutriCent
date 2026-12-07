@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
+import java.io.File
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -616,10 +618,33 @@ private fun MealCard(meal: MealSummary, onClick: () -> Unit, onScan: () -> Unit)
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.size(58.dp).clip(CircleShape).background(scheme.background.copy(alpha = 0.7f)),
+            Modifier
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(scheme.background.copy(alpha = 0.7f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.Restaurant, null, tint = scheme.nutriDarkGreen.copy(alpha = 0.6f))
+            val image = meal.imageUrl?.takeIf { it.isNotBlank() }
+            if (image != null) {
+                AsyncImage(
+                    model = if (image.startsWith("http://") || image.startsWith("https://")) {
+                        image
+                    } else {
+                        File(image)
+                    },
+                    contentDescription = foodLabel,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                )
+            } else {
+                Icon(
+                    Icons.Default.Restaurant,
+                    contentDescription = null,
+                    tint = scheme.nutriDarkGreen.copy(alpha = 0.6f)
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(

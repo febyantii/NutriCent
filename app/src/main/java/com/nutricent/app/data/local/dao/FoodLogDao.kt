@@ -141,6 +141,17 @@ interface FoodLogDao {
         userId: String
     ): FoodLogEntity?
 
+    @Query("""
+    UPDATE food_logs
+    SET imageUrl = :imageUrl
+    WHERE id = :id AND userId = :userId
+""")
+    suspend fun updateFoodImageUrl(
+        id: String,
+        userId: String,
+        imageUrl: String
+    )
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertFoodLogIfNotExists(food: FoodLogEntity)
 }

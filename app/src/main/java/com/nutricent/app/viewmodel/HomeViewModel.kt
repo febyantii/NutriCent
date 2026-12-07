@@ -33,7 +33,8 @@ import java.util.Locale
 data class MealSummary(
     val mealType: MealType,
     val foodNames: List<String>,
-    val calories: Int
+    val calories: Int,
+    val imageUrl: String? = null
 )
 
 data class HomeUiState(
@@ -155,7 +156,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 MealSummary(
                     mealType = type,
                     foodNames = items.map { it.foodName },
-                    calories = items.sumOf { it.calories }
+                    calories = items.sumOf { it.calories },
+                    imageUrl = items.firstNotNullOfOrNull { food ->
+                        food.imageUrl?.takeIf { it.isNotBlank() }
+                    }
                 )
             }
 

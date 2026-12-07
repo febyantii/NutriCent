@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import coil.compose.AsyncImage
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -268,14 +270,22 @@ fun DetailScreen(
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = food.imageRes),
+                    AsyncImage(
+                        model = food.imageUrl?.takeIf { it.isNotBlank() }?.let { image ->
+                            if (image.startsWith("http://") || image.startsWith("https://")) {
+                                image
+                            } else {
+                                File(image)
+                            }
+                        } ?: food.imageRes,
                         contentDescription = name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(200.dp)
-                            .clip(MaterialTheme.shapes.large)
+                            .clip(MaterialTheme.shapes.large),
+                        error = painterResource(id = food.imageRes),
+                        fallback = painterResource(id = food.imageRes)
                     )
 
                     CardSection {
@@ -986,3 +996,4 @@ fun DetailScreenPreview() {
         )
     }
 }
+

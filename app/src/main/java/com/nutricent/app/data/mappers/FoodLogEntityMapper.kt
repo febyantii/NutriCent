@@ -1,3 +1,4 @@
+
 package com.nutricent.app.data.mappers
 
 import com.nutricent.app.data.local.entities.FoodLogEntity
@@ -9,20 +10,20 @@ import java.time.ZoneId
 import java.util.UUID
 
 /**
- * Konversi model UI <-> Room Entity.
- *
- * `FoodLog.id` adalah ID UI/navigation lama (Int).
- * `FoodLog.entityId` adalah primary key database (UUID String).
- * Jangan pernah mengirim FoodLog.id ke FoodRepository sebagai ID database.
+ * Konversi FoodLog UI menjadi Room Entity.
  */
 fun FoodLog.toEntity(
     userId: String,
     imageUrl: String? = null,
     now: Long = System.currentTimeMillis()
 ): FoodLogEntity {
-    require(userId.isNotBlank()) { "userId tidak boleh kosong" }
+
+    require(userId.isNotBlank()) {
+        "userId tidak boleh kosong"
+    }
 
     val databaseId = entityId ?: UUID.randomUUID().toString()
+
     val consumedAtMillis = date
         .atStartOfDay(ZoneId.systemDefault())
         .toInstant()
@@ -38,7 +39,7 @@ fun FoodLog.toEntity(
         protein = protein.toDouble(),
         fat = fat.toDouble(),
         price = price,
-        imageUrl = imageUrl,
+        imageUrl = imageUrl ?: this.imageUrl,
         notes = notes,
         isHomemade = isHomemade,
         consumedAt = consumedAtMillis,
@@ -50,16 +51,14 @@ fun FoodLog.toEntity(
 }
 
 /**
- * `uiId` diberikan oleh pemanggil untuk menjaga kompatibilitas route Detail
- * yang saat ini masih menerima Int. `imageRes` adalah drawable placeholder;
- * URL gambar dari Entity tetap tersedia pada `imageUrl` dan perlu ditangani
- * terpisah oleh UI jika aplikasi sudah memakai image loader.
+ * Konversi Room Entity menjadi model UI.
  */
 fun FoodLogEntity.toUiModel(
     uiId: Int,
     imageRes: Int = 0,
     zoneId: ZoneId = ZoneId.systemDefault()
 ): FoodLog {
+
     val localDate = Instant.ofEpochMilli(consumedAt)
         .atZone(zoneId)
         .toLocalDate()
@@ -81,11 +80,18 @@ fun FoodLogEntity.toUiModel(
         date = localDate,
         imageRes = imageRes,
         isHomemade = isHomemade,
-        entityId = id
+        entityId = id,
+        imageUrl = imageUrl
     )
 }
 
-/** Mengubah LocalDate menjadi timestamp awal hari pada zona waktu perangkat. */
+/**
+ * Konversi LocalDate ke timestamp awal hari.
+ */
 fun LocalDate.toStartOfDayMillis(
     zoneId: ZoneId = ZoneId.systemDefault()
-): Long = atStartOfDay(zoneId).toInstant().toEpochMilli()
+): Long {
+    return atStartOfDay(zoneId)
+        .toInstant()
+        .toEpochMilli()
+}
