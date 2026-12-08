@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -69,6 +71,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,9 +88,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import java.io.File
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.nutricent.app.R
 import com.nutricent.app.model.FoodLog
 import com.nutricent.app.model.MealType
@@ -107,10 +109,43 @@ import com.nutricent.app.ui.theme.journalMint
 import com.nutricent.app.ui.theme.journalSubtitle
 import com.nutricent.app.ui.theme.journalText
 import com.nutricent.app.viewmodel.FoodLogViewModel
-import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
+import java.time.Month
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
+
+private data class YearRangePreset(
+    val startYear: Int,
+    val endYear: Int
+) {
+    val label: String get() = "$startYear–$endYear"
+}
+
+private fun yearRangeFor(year: Int): YearRangePreset {
+    return when {
+        year in 2020..2030 -> YearRangePreset(2020, 2030)
+        year > 2030 -> {
+            val offset = ((year - 2031) / 10) * 10
+            val start = 2031 + offset
+            YearRangePreset(start, start + 9)
+        }
+        else -> {
+            val start = Math.floorDiv(year, 10) * 10
+            YearRangePreset(start, start + 9)
+        }
+    }
+}
+
+private fun previousYearRange(current: YearRangePreset): YearRangePreset {
+    return yearRangeFor(current.startYear - 1)
+}
+
+private fun nextYearRange(current: YearRangePreset): YearRangePreset {
+    return yearRangeFor(current.endYear + 1)
+}
 
 @Composable
 fun JournalScreen(
@@ -124,6 +159,7 @@ fun JournalScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var showMonthCalendarDialog by remember { mutableStateOf(false) }
     var selectedFood by remember { mutableStateOf<FoodLog?>(null) }
 
     val selectedDate = foodLogViewModel.selectedDate
@@ -171,6 +207,7 @@ fun JournalScreen(
             item {
                 JournalHeader(
                     selectedDate = selectedDate,
+                    onCalendarClick = { showMonthCalendarDialog = true },
                     onNotificationClick = {
                         scope.launch {
                             snackbarHostState.showSnackbar("Belum ada notifikasi baru")
@@ -218,6 +255,17 @@ fun JournalScreen(
                 }
             }
         }
+    }
+
+    if (showMonthCalendarDialog) {
+        JournalMonthCalendarDialog(
+            selectedDate = selectedDate,
+            onDismiss = { showMonthCalendarDialog = false },
+            onDateSelected = { pickedDate ->
+                foodLogViewModel.selectDate(pickedDate)
+                showMonthCalendarDialog = false
+            }
+        )
     }
 
     if (showAddDialog) {
@@ -350,12 +398,13 @@ fun JournalScreen(
 @Composable
 private fun JournalHeader(
     selectedDate: LocalDate,
+    onCalendarClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {}
 ) {
     val monthYearLabel = remember(selectedDate) {
         val localeId = Locale.forLanguageTag("id-ID")
         val month = selectedDate.month.getDisplayName(TextStyle.FULL, localeId)
-        "$month${selectedDate.year}"
+        "$month ${selectedDate.year}"
     }
 
     Column {
@@ -422,7 +471,10 @@ private fun JournalHeader(
 
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.journalMint
+                color = MaterialTheme.colorScheme.journalMint,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onCalendarClick)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -430,7 +482,7 @@ private fun JournalHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Default.CalendarMonth,
-                        contentDescription = null,
+                        contentDescription = "Pilih tanggal di kalender bulanan",
                         tint = MaterialTheme.colorScheme.journalGreen,
                         modifier = Modifier.size(14.dp)
                     )
@@ -444,6 +496,476 @@ private fun JournalHeader(
             }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun JournalMonthCalendarDialog(
+    selectedDate: LocalDate,
+    onDismiss: () -> Unit,
+    onDateSelected: (LocalDate) -> Unit
+) {
+    var displayedMonth by remember(selectedDate) {
+        mutableStateOf(YearMonth.from(selectedDate))
+    }
+    var isPickingMonthAndYear by remember { mutableStateOf(false) }
+    var activeRange by remember(selectedDate) {
+        mutableStateOf(yearRangeFor(selectedDate.year))
+    }
+    var rangeWindowCenterYear by remember(selectedDate) {
+        mutableIntStateOf(selectedDate.year)
+    }
+
+    val visibleRangePresets = remember(rangeWindowCenterYear) {
+        val current = yearRangeFor(rangeWindowCenterYear)
+        val prev = previousYearRange(current)
+        val next = nextYearRange(current)
+        listOf(prev, current, next)
+    }
+
+    val today = remember { LocalDate.now() }
+    val localeId = remember { Locale.forLanguageTag("id-ID") }
+    val dayHeaders = remember { listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min") }
+
+    val monthTitle = remember(displayedMonth) {
+        val monthName = displayedMonth.month.getDisplayName(TextStyle.FULL, localeId)
+        "$monthName ${displayedMonth.year}"
+    }
+
+    val calendarCells: List<LocalDate?> = remember(displayedMonth) {
+        val firstDayOfMonth = displayedMonth.atDay(1)
+        val leadingBlanks = firstDayOfMonth.dayOfWeek.value - 1
+        val daysInMonth = displayedMonth.lengthOfMonth()
+
+        buildList {
+            repeat(leadingBlanks) { add(null) }
+            for (day in 1..daysInMonth) {
+                add(displayedMonth.atDay(day))
+            }
+            while (size % 7 != 0) {
+                add(null)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            if (!isPickingMonthAndYear) {
+                                activeRange = yearRangeFor(displayedMonth.year)
+                                rangeWindowCenterYear = displayedMonth.year
+                            }
+                            isPickingMonthAndYear = !isPickingMonthAndYear
+                        }
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = monthTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = if (isPickingMonthAndYear) {
+                            Icons.Default.KeyboardArrowUp
+                        } else {
+                            Icons.Default.KeyboardArrowDown
+                        },
+                        contentDescription = "Pilih bulan dan tahun",
+                        tint = MaterialTheme.colorScheme.journalGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                if (!isPickingMonthAndYear) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.journalMint)
+                                .clickable {
+                                    displayedMonth = displayedMonth.minusMonths(1)
+                                    activeRange = yearRangeFor(displayedMonth.year)
+                                    rangeWindowCenterYear = displayedMonth.year
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "‹",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.journalGreen
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.journalMint)
+                                .clickable {
+                                    displayedMonth = displayedMonth.plusMonths(1)
+                                    activeRange = yearRangeFor(displayedMonth.year)
+                                    rangeWindowCenterYear = displayedMonth.year
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "›",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.journalGreen
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        text = {
+            if (isPickingMonthAndYear) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Rentang Tahun",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.journalDarkGreen
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.journalMint)
+                                    .clickable {
+                                        val prev = previousYearRange(activeRange)
+                                        activeRange = prev
+                                        rangeWindowCenterYear = prev.startYear
+                                        val clampedYear = displayedMonth.year.coerceIn(
+                                            prev.startYear,
+                                            prev.endYear
+                                        )
+                                        displayedMonth = YearMonth.of(clampedYear, displayedMonth.month)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "‹",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.journalGreen
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.journalMint)
+                                    .clickable {
+                                        val next = nextYearRange(activeRange)
+                                        activeRange = next
+                                        rangeWindowCenterYear = next.startYear
+                                        val clampedYear = displayedMonth.year.coerceIn(
+                                            next.startYear,
+                                            next.endYear
+                                        )
+                                        displayedMonth = YearMonth.of(clampedYear, displayedMonth.month)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "›",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.journalGreen
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        visibleRangePresets.forEach { range ->
+                            val isRangeSelected = range == activeRange
+                            FilterChip(
+                                selected = isRangeSelected,
+                                onClick = {
+                                    activeRange = range
+                                    val clampedYear = displayedMonth.year.coerceIn(
+                                        range.startYear,
+                                        range.endYear
+                                    )
+                                    displayedMonth = YearMonth.of(clampedYear, displayedMonth.month)
+                                },
+                                label = {
+                                    Text(
+                                        text = range.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isRangeSelected) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Medium
+                                        }
+                                    )
+                                },
+                                shape = MaterialTheme.shapes.small,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.journalGreen,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                    containerColor = MaterialTheme.colorScheme.journalDateBackground,
+                                    labelColor = MaterialTheme.colorScheme.journalText
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isRangeSelected,
+                                    borderColor = MaterialTheme.colorScheme.journalBorder,
+                                    selectedBorderColor = MaterialTheme.colorScheme.journalGreen
+                                )
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Tahun (${activeRange.label})",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        (activeRange.startYear..activeRange.endYear).forEach { year ->
+                            val isYearSelected = displayedMonth.year == year
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isYearSelected) {
+                                            MaterialTheme.colorScheme.journalGreen
+                                        } else {
+                                            MaterialTheme.colorScheme.journalDateBackground
+                                        }
+                                    )
+                                    .clickable {
+                                        displayedMonth = YearMonth.of(year, displayedMonth.month)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = year.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isYearSelected) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    color = if (isYearSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.journalText
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Bulan",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.journalDarkGreen
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Month.entries.forEach { month ->
+                            val isMonthSelected = displayedMonth.month == month
+                            val shortMonth = month.getDisplayName(TextStyle.SHORT, localeId)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isMonthSelected) {
+                                            MaterialTheme.colorScheme.journalGreen
+                                        } else {
+                                            MaterialTheme.colorScheme.journalDateBackground
+                                        }
+                                    )
+                                    .clickable {
+                                        displayedMonth = YearMonth.of(displayedMonth.year, month)
+                                        isPickingMonthAndYear = false
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = shortMonth,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isMonthSelected) {
+                                        FontWeight.Bold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    color = if (isMonthSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.journalText
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        dayHeaders.forEach { label ->
+                            Text(
+                                text = label,
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.journalGray
+                            )
+                        }
+                    }
+
+                    calendarCells.chunked(7).forEach { week ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            week.forEach { date ->
+                                if (date == null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                    )
+                                } else {
+                                    val isSelected = date == selectedDate
+                                    val isToday = date == today
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                when {
+                                                    isSelected -> MaterialTheme.colorScheme.journalGreen
+                                                    isToday -> MaterialTheme.colorScheme.journalMint
+                                                    else -> Color.Transparent
+                                                }
+                                            )
+                                            .then(
+                                                if (isToday && !isSelected) {
+                                                    Modifier.border(
+                                                        1.dp,
+                                                        MaterialTheme.colorScheme.journalGreen,
+                                                        RoundedCornerShape(10.dp)
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .clickable { onDateSelected(date) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = date.dayOfMonth.toString(),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected || isToday) {
+                                                FontWeight.Bold
+                                            } else {
+                                                FontWeight.Normal
+                                            },
+                                            color = when {
+                                                isSelected -> MaterialTheme.colorScheme.onPrimary
+                                                isToday -> MaterialTheme.colorScheme.journalDarkGreen
+                                                else -> MaterialTheme.colorScheme.journalText
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val now = LocalDate.now()
+                    displayedMonth = YearMonth.from(now)
+                    activeRange = yearRangeFor(now.year)
+                    rangeWindowCenterYear = now.year
+                    isPickingMonthAndYear = false
+                    onDateSelected(now)
+                }
+            ) {
+                Text(
+                    text = "Hari Ini",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.journalGreen
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    if (isPickingMonthAndYear) {
+                        isPickingMonthAndYear = false
+                    } else {
+                        onDismiss()
+                    }
+                }
+            ) {
+                Text(
+                    text = if (isPickingMonthAndYear) "Kembali" else "Tutup",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.journalGray
+                )
+            }
+        }
+    )
 }
 
 @Composable

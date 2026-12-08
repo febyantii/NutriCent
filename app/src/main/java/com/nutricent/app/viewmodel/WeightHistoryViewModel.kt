@@ -14,7 +14,6 @@ import com.nutricent.app.data.workers.SyncScheduler
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
@@ -48,7 +47,10 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
     fun onUserAuthenticated() {
         val userId = authRepository.currentUserId()
         if (userId.isNullOrBlank()) {
+            activeUserId = null
+            weightCollectionJob?.cancel()
             weightLogs = emptyList()
+            isLoading = false
             errorMessage = "Sesi pengguna tidak ditemukan. Silakan login kembali."
             return
         }
@@ -81,17 +83,11 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
         notes: String = "",
         recordedAt: Long = System.currentTimeMillis()
     ) {
-        val userId = activeUserId ?: authRepository.currentUserId()
-        if (userId.isNullOrBlank()) {
-            errorMessage = "Sesi pengguna tidak ditemukan. Silakan login kembali."
-            return
-        }
+        val userId = resolveActiveUserId() ?: return
+        val sanitizedNotes = notes.trim()
+        val sanitizedRecordedAt = sanitizeRecordedAt(recordedAt)
 
-        validateWeight(weight)?.let {
-            errorMessage = it
-            successMessage = null
-            return
-        }
+        if (!validateAndSetError(weight)) return
 
         viewModelScope.launch {
             isSaving = true
@@ -103,8 +99,8 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
                     id = UUID.randomUUID().toString(),
                     userId = userId,
                     weight = weight,
-                    recordedAt = recordedAt,
-                    notes = notes.trim(),
+                    recordedAt = sanitizedRecordedAt,
+                    notes = sanitizedNotes,
                     updatedAt = now,
                     isDeleted = false,
                     syncStatus = "PENDING"
@@ -128,21 +124,16 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
         notes: String,
         recordedAt: Long
     ) {
-        val userId = activeUserId ?: authRepository.currentUserId()
-        if (userId.isNullOrBlank()) {
-            errorMessage = "Sesi pengguna tidak ditemukan. Silakan login kembali."
-            return
-        }
+        val userId = resolveActiveUserId() ?: return
+        val sanitizedNotes = notes.trim()
+        val sanitizedRecordedAt = sanitizeRecordedAt(recordedAt)
 
-        validateWeight(weight)?.let {
-            errorMessage = it
-            successMessage = null
-            return
-        }
+        if (!validateAndSetError(weight)) return
 
         val existing = weightLogs.firstOrNull { it.id == id && it.userId == userId }
         if (existing == null) {
             errorMessage = "Catatan berat badan tidak ditemukan. Muat ulang halaman dan coba lagi."
+            successMessage = null
             return
         }
 
@@ -154,8 +145,8 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
                 weightRepository.updateWeightLog(
                     existing.copy(
                         weight = weight,
-                        notes = notes.trim(),
-                        recordedAt = recordedAt,
+                        recordedAt = sanitizedRecordedAt,
+                        notes = sanitizedNotes,
                         updatedAt = System.currentTimeMillis(),
                         isDeleted = false
                     )
@@ -173,13 +164,11 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun deleteWeightLog(id: String) {
-        val userId = activeUserId ?: authRepository.currentUserId()
-        if (userId.isNullOrBlank()) {
-            errorMessage = "Sesi pengguna tidak ditemukan. Silakan login kembali."
-            return
-        }
+        val userId = resolveActiveUserId() ?: return
+
         if (weightLogs.none { it.id == id && it.userId == userId }) {
             errorMessage = "Catatan berat badan tidak ditemukan."
+            successMessage = null
             return
         }
 
@@ -206,10 +195,35 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
         successMessage = null
     }
 
+    private fun resolveActiveUserId(): String? {
+        val userId = activeUserId ?: authRepository.currentUserId()
+        if (userId.isNullOrBlank()) {
+            errorMessage = "Sesi pengguna tidak ditemukan. Silakan login kembali."
+            successMessage = null
+            return null
+        }
+        return userId
+    }
+
+    private fun validateAndSetError(weight: Double): Boolean {
+        val validationError = validateWeight(weight)
+        return if (validationError != null) {
+            errorMessage = validationError
+            successMessage = null
+            false
+        } else {
+            true
+        }
+    }
+
     private fun validateWeight(weight: Double): String? {
         if (!weight.isFinite()) return "Berat badan harus berupa angka yang valid."
         if (weight !in 20.0..400.0) return "Berat badan harus antara 20 dan 400 kg."
         return null
+    }
+
+    private fun sanitizeRecordedAt(recordedAt: Long): Long {
+        return if (recordedAt > 0L) recordedAt else System.currentTimeMillis()
     }
 
     private fun scheduleSync(userId: String) {

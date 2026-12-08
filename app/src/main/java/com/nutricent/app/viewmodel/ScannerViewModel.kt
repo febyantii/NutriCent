@@ -1,4 +1,3 @@
-
 package com.nutricent.app.viewmodel
 
 import android.content.Context
@@ -49,16 +48,11 @@ class ScannerViewModel(
     private val _uiState = MutableStateFlow(ScannerUiState())
     val uiState: StateFlow<ScannerUiState> = _uiState.asStateFlow()
 
-    // =====================================
-    // CAMERA
-    // =====================================
-
     fun onPhotoCaptured(
         context: Context,
         bitmap: Bitmap
     ) {
         viewModelScope.launch {
-
             val savedPath = withContext(Dispatchers.IO) {
                 ImageHelper.saveBitmapToInternalStorage(
                     context,
@@ -87,10 +81,6 @@ class ScannerViewModel(
         }
     }
 
-    // =====================================
-    // GALLERY
-    // =====================================
-
     fun onGalleryImageSelected(
         context: Context,
         uri: Uri?
@@ -98,7 +88,6 @@ class ScannerViewModel(
         if (uri == null) return
 
         viewModelScope.launch {
-
             val savedPath = withContext(Dispatchers.IO) {
                 ImageHelper.saveUriToInternalStorage(
                     context,
@@ -127,10 +116,6 @@ class ScannerViewModel(
         }
     }
 
-    // =====================================
-    // RETAKE PHOTO
-    // =====================================
-
     fun retakePhoto() {
         _uiState.update {
             it.copy(
@@ -151,19 +136,13 @@ class ScannerViewModel(
         }
     }
 
-    // =====================================
-    // ANALYZE FOOD
-    // =====================================
-
     fun analyzeCurrentPhoto() {
-
         val imagePath = _uiState.value.capturedImagePath
             ?: return
 
         if (_uiState.value.isAnalyzing) return
 
         viewModelScope.launch {
-
             _uiState.update {
                 it.copy(
                     isAnalyzing = true,
@@ -192,7 +171,6 @@ class ScannerViewModel(
             }
 
             result.fold(
-
                 onSuccess = { nutrition ->
                     _uiState.update {
                         it.copy(
@@ -203,7 +181,6 @@ class ScannerViewModel(
                         )
                     }
                 },
-
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(
@@ -223,10 +200,6 @@ class ScannerViewModel(
         }
     }
 
-    // =====================================
-    // SAVE SCANNED FOOD
-    // =====================================
-
     fun saveScannedFood(
         context: Context,
         foodName: String,
@@ -240,7 +213,6 @@ class ScannerViewModel(
         notes: String,
         isHomemade: Boolean
     ) {
-
         if (_uiState.value.isSaving ||
             _uiState.value.saveSuccess
         ) {
@@ -269,7 +241,6 @@ class ScannerViewModel(
         }
 
         viewModelScope.launch {
-
             _uiState.update {
                 it.copy(
                     isSaving = true,
@@ -278,60 +249,50 @@ class ScannerViewModel(
             }
 
             try {
-
                 val imagePath = _uiState.value.capturedImagePath
 
-                // Foto wajib tersedia untuk hasil scan yang memakai foto.
                 if (imagePath.isNullOrBlank()) {
                     throw IllegalStateException(
                         "Foto makanan belum tersedia. Ambil foto atau pilih dari galeri."
                     )
                 }
 
-                val database = AppDatabase.getDatabase(
-                    context.applicationContext
-                )
+                val appContext = context.applicationContext
 
-                val foodRepository = FoodRepository(
-                    database.foodLogDao()
-                )
-
-                val epochMillis = date
-                    .atStartOfDay(ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli()
-
-                val entity = FoodLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    userId = userId,
-                    foodName = foodName.trim(),
-                    mealType = mealType.name,
-                    calories = calories.coerceAtLeast(0),
-                    carbs = carbs.coerceAtLeast(0).toDouble(),
-                    protein = protein.coerceAtLeast(0).toDouble(),
-                    fat = fat.coerceAtLeast(0).toDouble(),
-                    price = price.coerceAtLeast(0),
-                    notes = notes.trim(),
-
-                    // Simpan path foto lokal terlebih dahulu.
-                    imageUrl = imagePath,
-
-                    isHomemade = isHomemade,
-                    consumedAt = epochMillis,
-                    createdAt = System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis(),
-                    syncStatus = "PENDING",
-                    isDeleted = false
-                )
-
-                // Simpan ke Room.
                 withContext(Dispatchers.IO) {
+                    val database = AppDatabase.getDatabase(appContext)
+                    val foodRepository = FoodRepository(database.foodLogDao())
+
+                    val epochMillis = date
+                        .atStartOfDay(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli()
+
+                    val entity = FoodLogEntity(
+                        id = UUID.randomUUID().toString(),
+                        userId = userId,
+                        foodName = foodName.trim(),
+                        mealType = mealType.name,
+                        calories = calories.coerceAtLeast(0),
+                        carbs = carbs.coerceAtLeast(0).toDouble(),
+                        protein = protein.coerceAtLeast(0).toDouble(),
+                        fat = fat.coerceAtLeast(0).toDouble(),
+                        price = price.coerceAtLeast(0),
+                        notes = notes.trim(),
+                        imageUrl = imagePath,
+                        isHomemade = isHomemade,
+                        consumedAt = epochMillis,
+                        createdAt = System.currentTimeMillis(),
+                        updatedAt = System.currentTimeMillis(),
+                        syncStatus = "PENDING",
+                        isDeleted = false
+                    )
+
                     foodRepository.addFood(entity)
                 }
 
-                // Jadwalkan upload ke Supabase melalui WorkManager.
                 SyncScheduler.scheduleOneTimeSync(
-                    context = context.applicationContext,
+                    context = appContext,
                     userId = userId
                 )
 
@@ -342,9 +303,7 @@ class ScannerViewModel(
                         saveError = null
                     )
                 }
-
             } catch (e: Exception) {
-
                 _uiState.update {
                     it.copy(
                         isSaving = false,
@@ -356,10 +315,6 @@ class ScannerViewModel(
             }
         }
     }
-
-    // =====================================
-    // RESET
-    // =====================================
 
     fun resetState() {
         _uiState.value = ScannerUiState()

@@ -121,7 +121,7 @@ class GeminiFoodService {
 
         if (calories <= 15) {
             return matchedPreset ?: NutritionResult(
-                foodName = raw.foodName.ifBlank { "Hidangan Harian" },
+                foodName = raw.foodName.ifBlank { "Menu Makanan (Estimasi Awal)" },
                 calories = 280,
                 carbs = 35,
                 protein = 12,
@@ -142,7 +142,7 @@ class GeminiFoodService {
             val bytes = Base64.decode(base64Image, Base64.DEFAULT)
             val options = BitmapFactory.Options().apply { inSampleSize = 8 }
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                ?: return NutritionResult("Hidangan Makanan", 320, 40, 14, 12)
+                ?: return NutritionResult("Menu Makanan (Estimasi Awal)", 320, 40, 14, 12)
 
             var rSum = 0L
             var gSum = 0L
@@ -160,7 +160,7 @@ class GeminiFoodService {
             }
             bitmap.recycle()
 
-            if (count == 0L) return NutritionResult("Hidangan Makanan", 320, 40, 14, 12)
+            if (count == 0L) return NutritionResult("Menu Makanan (Estimasi Awal)", 320, 40, 14, 12)
 
             val avgR = (rSum / count).toInt()
             val avgG = (gSum / count).toInt()
@@ -174,10 +174,10 @@ class GeminiFoodService {
                 avgR > 185 && avgG > 185 && avgB > 185 ->
                     NutritionResult("Olahan Nasi / Tepung", 260, 48, 6, 4)
                 else ->
-                    NutritionResult("Hidangan Campuran", 350, 42, 16, 13)
+                    NutritionResult("Menu Makanan (Estimasi Awal)", 320, 38, 13, 12)
             }
         } catch (_: Exception) {
-            NutritionResult("Hidangan Makanan", 320, 40, 14, 12)
+            NutritionResult("Menu Makanan (Estimasi Awal)", 320, 40, 14, 12)
         }
     }
 
@@ -217,14 +217,19 @@ class GeminiFoodService {
         return try {
             val apiKey = BuildConfig.GEMINI_API_KEY
             if (apiKey.isBlank()) {
-                return Result.failure(IllegalStateException("Key kosong"))
+                Log.w("NutriCentAI", "GEMINI_API_KEY kosong di BuildConfig.")
+                return Result.failure(IllegalStateException("GEMINI_API_KEY kosong"))
             }
 
             val detectedFlash = fetchActiveGeminiFlashModels(apiKey)
-            val modelsToTry = (listOf(
-                "gemini-3.8-flash-lite",
-                "gemini-3.8-flash"
-            ) + detectedFlash).distinct().take(5)
+            val fallbackCandidates = listOf(
+                "gemini-2.5-flash-lite",
+                "gemini-2.5-flash",
+                "gemini-2.0-flash-lite",
+                "gemini-2.0-flash"
+            )
+            val modelsToTry = (detectedFlash + fallbackCandidates).distinct().take(5)
+            Log.d("NutriCentAI", "Daftar model Gemini dicoba: $modelsToTry")
 
             val requestBody = buildJsonObject {
                 put("contents", buildJsonArray {
@@ -252,7 +257,7 @@ class GeminiFoodService {
 
             for ((index, modelName) in modelsToTry.withIndex()) {
                 if (index > 0) {
-                    delay(1_200L)
+                    delay(800L)
                 }
 
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
@@ -263,11 +268,16 @@ class GeminiFoodService {
 
                 val rawBody = response.bodyAsText()
                 if (response.status.isSuccess()) {
+                    Log.d("NutriCentAI", "Berhasil pakai model Gemini: $modelName")
                     return Result.success(parseGeminiResponse(rawBody))
                 }
 
                 Log.e("NutriCentAI", "Gemini [$modelName] gagal (${response.status.value}):$rawBody")
                 lastError = "HTTP ${response.status.value}"
+
+                if (response.status.value == 400 || response.status.value == 401 || response.status.value == 403) {
+                    break
+                }
             }
 
             Result.failure(Exception(lastError))
