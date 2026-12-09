@@ -98,38 +98,50 @@ import com.nutricent.app.util.formatRupiah
 import com.nutricent.app.viewmodel.HomeUiState
 import com.nutricent.app.viewmodel.HomeViewModel
 import com.nutricent.app.viewmodel.MealSummary
+import com.nutricent.app.viewmodel.SyncStatusUiState
+import com.nutricent.app.viewmodel.SyncStatusViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 @Composable
 fun HomeScreen(
     homeViewModel: HomeViewModel,
+    syncStatusViewModel: SyncStatusViewModel,
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToAnalytics: () -> Unit = {}
+    onNavigateToAnalytics: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val state by homeViewModel.uiState.collectAsState()
+    val syncState by syncStatusViewModel.uiState.collectAsState()
 
     HomeScreenContent(
         state = state,
+        syncState = syncState,
         onNavigateToJournal = onNavigateToJournal,
         onNavigateToScanner = onNavigateToScanner,
         onNavigateToDetail = onNavigateToDetail,
         onNavigateToProfile = onNavigateToProfile,
-        onNavigateToAnalytics = onNavigateToAnalytics
+        onNavigateToAnalytics = onNavigateToAnalytics,
+        onNavigateToNotifications = onNavigateToNotifications,
+        hasUnreadNotifications = hasUnreadNotifications
     )
 }
 
 @Composable
 private fun HomeScreenContent(
     state: HomeUiState,
+    syncState: SyncStatusUiState,
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToAnalytics: () -> Unit
+    onNavigateToAnalytics: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
+    hasUnreadNotifications: Boolean
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -176,12 +188,12 @@ private fun HomeScreenContent(
             else -> HomeBody(
                 modifier = Modifier.padding(padding),
                 state = state,
+                syncState = syncState,
                 onKaloriClick = onNavigateToJournal,
                 onBudgetClick = onNavigateToAnalytics,
                 onProfileClick = onNavigateToProfile,
-                onNotificationClick = {
-                    scope.launch { snackbarHostState.showSnackbar("Belum ada notifikasi baru") }
-                },
+                onNotificationClick = onNavigateToNotifications,
+                hasUnreadNotifications = hasUnreadNotifications,
                 onSeeAll = onNavigateToJournal,
                 onScan = onNavigateToScanner
             )
@@ -193,10 +205,12 @@ private fun HomeScreenContent(
 private fun HomeBody(
     modifier: Modifier = Modifier,
     state: HomeUiState,
+    syncState: SyncStatusUiState,
     onKaloriClick: () -> Unit,
     onBudgetClick: () -> Unit,
     onProfileClick: () -> Unit,
     onNotificationClick: () -> Unit,
+    hasUnreadNotifications: Boolean,
     onSeeAll: () -> Unit,
     onScan: () -> Unit
 ) {
@@ -208,7 +222,7 @@ private fun HomeBody(
             .padding(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        HomeTopBar(onNotificationClick = onNotificationClick)
+        HomeTopBar(onNotificationClick = onNotificationClick, hasUnreadNotifications = hasUnreadNotifications)
         GreetingRow(
             userName = state.userName,
             dateLabel = state.dateLabel,
@@ -239,12 +253,12 @@ private fun HomeBody(
             onScan = onScan
         )
         RekomendasiSection(state.recommendation)
+        SyncStatusCard(syncState)
     }
 }
 
 @Composable
-private fun HomeTopBar(onNotificationClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+private fun HomeTopBar(onNotificationClick: () -> Unit, hasUnreadNotifications: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -255,27 +269,10 @@ private fun HomeTopBar(onNotificationClick: () -> Unit) {
             contentDescription = "Logo NutriCent",
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
-            modifier = Modifier
-                .height(55.dp)
-                .widthIn(max = 145.dp)
+            modifier = Modifier.height(55.dp).widthIn(max = 145.dp)
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNotificationClick) {
-                Box {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Notifikasi",
-                        tint = scheme.nutriDarkGreen
-                    )
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(scheme.homeNotificationRed)
-                            .align(Alignment.TopEnd)
-                    )
-                }
-            }
+            com.nutricent.app.ui.components.NotificationBell(hasUnread = hasUnreadNotifications, onClick = onNotificationClick)
             ThemeSettingsMenu()
         }
     }
@@ -736,6 +733,84 @@ private fun RekomendasiSection(text: String) {
     }
 }
 
+@Composable
+private fun SyncStatusCard(state: SyncStatusUiState) {
+    val scheme = MaterialTheme.colorScheme
+
+    val (title, description, indicatorColor) = when {
+        !state.isOnline -> Triple(
+            "Kamu sedang offline",
+            if (state.pendingCount > 0) {
+                "${state.pendingCount} perubahan tersimpan di perangkat dan menunggu koneksi."
+            } else {
+                "Data akan disinkronkan saat koneksi internet tersedia."
+            },
+            Color(0xFFB7791F)
+        )
+
+        state.isSyncing -> Triple(
+            "Menyinkronkan data...",
+            "Perubahan sedang dikirim ke cloud.",
+            scheme.nutriButtonGreen
+        )
+
+        state.hasFailed -> Triple(
+            "Sinkronisasi belum berhasil",
+            "Data tetap tersimpan di perangkat dan akan dicoba kembali.",
+            scheme.error
+        )
+
+        state.pendingCount > 0 -> Triple(
+            "Menunggu sinkronisasi",
+            "${state.pendingCount} perubahan menunggu untuk dikirim ke cloud.",
+            Color(0xFFB7791F)
+        )
+
+        else -> Triple(
+            "Semua data tersinkron",
+            "Data lokal sudah tidak memiliki antrean sinkronisasi.",
+            scheme.nutriButtonGreen
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = scheme.surface),
+        border = BorderStroke(1.dp, scheme.nutriBorderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(indicatorColor)
+            )
+            Spacer(Modifier.width(11.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.nutriDarkGreen
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.homeTextSecondary
+                )
+            }
+        }
+    }
+}
+
 private fun formatNumber(value: Int): String =
     value.toString()
         .reversed()
@@ -769,10 +844,17 @@ private fun HomeBodyPreview() {
                 totalFoodCount = 4,
                 recommendation = "Jaga asupan protein kamu! Bisa bantu kenyang lebih lama dan menjaga massa otot."
             ),
+            syncState = SyncStatusUiState(
+                isOnline = true,
+                pendingCount = 0,
+                isSyncing = false,
+                hasFailed = false
+            ),
             onKaloriClick = {},
             onBudgetClick = {},
             onProfileClick = {},
             onNotificationClick = {},
+            hasUnreadNotifications = false,
             onSeeAll = {},
             onScan = {}
         )

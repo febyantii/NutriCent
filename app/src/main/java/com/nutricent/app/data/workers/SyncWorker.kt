@@ -2,6 +2,7 @@
 package com.nutricent.app.data.workers
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.nutricent.app.data.di.DatabaseModule
@@ -14,28 +15,59 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         val userId = inputData.getString(KEY_USER_ID)
-            ?: return Result.failure()
+
+        Log.i(
+            TAG,
+            "WORKER_STARTED id=$id attempt=$runAttemptCount userId=$userId"
+        )
+
+        if (userId.isNullOrBlank()) {
+            Log.e(TAG, "WORKER_FAILED reason=USER_ID_MISSING")
+            return Result.failure()
+        }
 
         return try {
+            Log.i(TAG, "SYNC_REPOSITORY_INITIALIZING userId=$userId")
+
             val syncRepository =
                 DatabaseModule.provideSyncRepository(applicationContext)
 
+            Log.i(TAG, "SYNC_ALL_STARTED userId=$userId")
+
             val result = syncRepository.syncAll(userId)
 
+            Log.i(
+                TAG,
+                "SYNC_ALL_COMPLETED userId=$userId " +
+                        "foodSynced=${result.foodSynced} " +
+                        "weightSynced=${result.weightSynced} " +
+                        "profileSynced=${result.profileSynced} " +
+                        "failed=${result.failed}"
+            )
+
             if (result.failed > 0) {
+                Log.w(TAG, "WORKER_RETRY_REQUESTED failed=${result.failed}")
                 Result.retry()
             } else {
+                Log.i(TAG, "WORKER_SUCCESS userId=$userId")
                 Result.success()
             }
 
         } catch (e: CancellationException) {
+            Log.w(TAG, "WORKER_CANCELLED userId=$userId")
             throw e
         } catch (e: Exception) {
+            Log.e(
+                TAG,
+                "WORKER_EXCEPTION userId=$userId message=${e.message}",
+                e
+            )
             Result.retry()
         }
     }
 
     companion object {
         const val KEY_USER_ID = "user_id"
+        private const val TAG = "NutriCentSync"
     }
 }

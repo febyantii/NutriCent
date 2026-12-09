@@ -55,7 +55,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,8 +70,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.nutricent.app.data.local.entities.WeightLogEntity
-import com.nutricent.app.ui.components.AppBottomBar
-import com.nutricent.app.ui.components.BottomTab
 import com.nutricent.app.ui.theme.homeGreenSoft
 import com.nutricent.app.ui.theme.homeGreenTrack
 import com.nutricent.app.ui.theme.homeTextSecondary
@@ -86,7 +83,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 /**
  * Weight history page. Semua operasi data tetap melalui WeightHistoryViewModel.
@@ -96,11 +92,6 @@ import kotlinx.coroutines.launch
 fun WeightHistoryScreen(
     weightHistoryViewModel: WeightHistoryViewModel,
     onBack: () -> Unit = {},
-    onNavigateToHome: () -> Unit = {},
-    onNavigateToJournal: () -> Unit = {},
-    onNavigateToScanner: () -> Unit = {},
-    onNavigateToAnalytics: () -> Unit = {},
-    onComingSoon: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val logs = weightHistoryViewModel.weightLogs.sortedByDescending { it.recordedAt }
@@ -114,7 +105,6 @@ fun WeightHistoryScreen(
     var deletingLog by remember { mutableStateOf<WeightLogEntity?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(weightHistoryViewModel) {
         weightHistoryViewModel.onUserAuthenticated()
@@ -132,21 +122,7 @@ fun WeightHistoryScreen(
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.nutriScreenBackground,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            AppBottomBar(
-                selected = BottomTab.PROFILE,
-                onHomeClick = onNavigateToHome,
-                onJournalClick = onNavigateToJournal,
-                onScanClick = onNavigateToScanner,
-                onAnalyticsClick = onNavigateToAnalytics,
-                onComingSoon = {
-                    onComingSoon()
-                    scope.launch { snackbarHostState.showSnackbar("Segera Hadir") }
-                },
-                onProfileClick = onBack
-            )
-        }
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(
             modifier = Modifier

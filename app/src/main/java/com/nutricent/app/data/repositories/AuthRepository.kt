@@ -94,6 +94,10 @@ class AuthRepository {
         supabase.auth.signOut()
     }
 
+    /** True only when Supabase has restored an authenticated session locally. */
+    fun hasActiveSession(): Boolean =
+        supabase.auth.currentSessionOrNull() != null
+
     fun currentUserEmail(): String? {
         return supabase.auth.currentSessionOrNull()?.user?.email
     }

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.nutricent.app.data.di.DatabaseModule
 import com.nutricent.app.data.local.entities.WeightLogEntity
 import com.nutricent.app.data.repositories.AuthRepository
+import com.nutricent.app.data.repositories.NotificationRepository
 import com.nutricent.app.data.repositories.WeightRepository
 import com.nutricent.app.data.workers.SyncScheduler
 import java.util.UUID
@@ -24,6 +25,8 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
 
     private val weightRepository: WeightRepository =
         DatabaseModule.provideWeightRepository(application)
+    private val notificationRepository: NotificationRepository =
+        DatabaseModule.provideNotificationRepository(application)
     private val authRepository = AuthRepository()
 
     private var activeUserId: String? = null
@@ -106,6 +109,7 @@ class WeightHistoryViewModel(application: Application) : AndroidViewModel(applic
                     syncStatus = "PENDING"
                 )
                 weightRepository.addWeightLog(newLog)
+                notificationRepository.notifyWeightAdded(userId, weight)
                 scheduleSync(userId)
                 successMessage = "Catatan berat badan berhasil ditambahkan."
             } catch (exception: CancellationException) {

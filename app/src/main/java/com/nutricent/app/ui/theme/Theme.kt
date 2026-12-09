@@ -1,6 +1,5 @@
 package com.nutricent.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -410,9 +409,8 @@ val ColorScheme.snackChip: Color
 /**
  * Theme NutriCent:
  *
- * SYSTEM -> mengikuti dark mode Android
- * LIGHT  -> memaksa light mode
- * DARK   -> memaksa dark mode
+ * LIGHT -> tema terang NutriCent
+ * DARK  -> tema gelap NutriCent
  *
  * Preferensi tema disimpan oleh ThemePreferences,
  * dan skala font global dikelola oleh FontScalePreferences.
@@ -424,7 +422,6 @@ val ColorScheme.snackChip: Color
 
 @Composable
 fun NutriCentTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
@@ -441,12 +438,8 @@ fun NutriCentTheme(
     val selectedMode = ThemePreferences.mode
     val selectedFontScale = FontScalePreferences.mode
 
-    // Tentukan tema berdasarkan pilihan pengguna
-    val isDarkTheme = when (selectedMode) {
-        ThemeMode.SYSTEM -> darkTheme
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
+    // Hanya dua mode yang tersedia: LIGHT dan DARK.
+    val isDarkTheme = selectedMode == ThemeMode.DARK
 
     // Pilih color scheme aktif
     val colors = if (isDarkTheme) {

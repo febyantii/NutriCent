@@ -8,9 +8,11 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.nutricent.app.data.local.dao.FoodLogDao
+import com.nutricent.app.data.local.dao.NotificationDao
 import com.nutricent.app.data.local.dao.UserDao
 import com.nutricent.app.data.local.dao.WeightLogDao
 import com.nutricent.app.data.local.entities.FoodLogEntity
+import com.nutricent.app.data.local.entities.NotificationEntity
 import com.nutricent.app.data.local.entities.UserEntity
 import com.nutricent.app.data.local.entities.WeightLogEntity
 
@@ -18,9 +20,10 @@ import com.nutricent.app.data.local.entities.WeightLogEntity
     entities = [
         FoodLogEntity::class,
         UserEntity::class,
-        WeightLogEntity::class
+        WeightLogEntity::class,
+        NotificationEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,6 +33,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
 
     abstract fun weightLogDao(): WeightLogDao
+
+    abstract fun notificationDao(): NotificationDao
 
     companion object {
 
@@ -55,6 +60,28 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
 
+        private val MIGRATION_2_3 =
+            object : Migration(2, 3) {
+                override fun migrate(database: SupportSQLiteDatabase) {
+                    database.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS notifications (
+                            id TEXT NOT NULL PRIMARY KEY,
+                            userId TEXT NOT NULL,
+                            title TEXT NOT NULL,
+                            message TEXT NOT NULL,
+                            type TEXT NOT NULL,
+                            createdAt INTEGER NOT NULL,
+                            isRead INTEGER NOT NULL
+                        )
+                        """.trimIndent()
+                    )
+                    database.execSQL(
+                        "CREATE INDEX IF NOT EXISTS index_notifications_userId_createdAt ON notifications(userId, createdAt)"
+                    )
+                }
+            }
+
         // DATABASE INSTANCE
         fun getDatabase(
             context: Context
@@ -67,7 +94,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also {
                         INSTANCE = it

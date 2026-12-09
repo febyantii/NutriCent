@@ -39,6 +39,8 @@ sealed class Screen(val route: String) {
 
     data object WeightHistory : Screen("weight-history")
 
+    data object Notifications : Screen("notifications")
+
     data object Scanner : Screen("scanner")
 
     data object Detail : Screen("detail/{foodId}") {

@@ -51,16 +51,22 @@ class WeightRepository(
         weightLogDao.markAsSynced(id, userId, updatedAt)
     }
 
-    suspend fun markAsFailed(id: String, userId: String) {
-        weightLogDao.markAsFailed(id, userId)
+    suspend fun markAsFailed(id: String, userId: String, updatedAt: Long) {
+        weightLogDao.markAsFailed(id, userId, updatedAt)
     }
 
+    /**
+     * Pending local edits always win over a pull.
+     * For already-synced rows, the newest updatedAt wins.
+     */
     suspend fun applyRemoteWeight(log: WeightLogEntity) {
         val local = weightLogDao.getWeightLogForSync(log.id, log.userId)
 
         when {
             local == null -> weightLogDao.insertWeightLogIfNotExists(log)
-            local.syncStatus == "SYNCED" -> weightLogDao.updateWeightLog(log)
+            local.syncStatus != "SYNCED" -> Unit
+            log.updatedAt > local.updatedAt ->
+                weightLogDao.updateWeightLog(log.copy(syncStatus = "SYNCED"))
             else -> Unit
         }
     }

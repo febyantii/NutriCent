@@ -94,6 +94,12 @@ interface FoodLogDao {
         userId: String
     ): List<FoodLogEntity>
 
+    @Query("""
+        SELECT COUNT(*) FROM food_logs
+        WHERE userId = :userId AND syncStatus IN ('PENDING', 'FAILED')
+    """)
+    fun observePendingSyncCount(userId: String): Flow<Int>
+
     // MARK AS SYNCED
     @Query("""
         UPDATE food_logs
@@ -114,10 +120,13 @@ interface FoodLogDao {
         SET syncStatus = 'FAILED'
         WHERE id = :id
         AND userId = :userId
+        AND updatedAt = :updatedAt
+        AND syncStatus IN ('PENDING', 'FAILED')
     """)
     suspend fun markAsFailed(
         id: String,
-        userId: String
+        userId: String,
+        updatedAt: Long
     )
 
     // CLEANUP DELETED AND SYNCED DATA

@@ -51,6 +51,12 @@ interface UserDao {
     """)
     suspend fun getPendingSync(): List<UserEntity>
 
+    @Query("""
+        SELECT COUNT(*) FROM users
+        WHERE id = :userId AND syncStatus IN ('PENDING', 'FAILED')
+    """)
+    fun observePendingSyncCount(userId: String): Flow<Int>
+
     // MARK AS SYNCED
     @Query("""
         UPDATE users
@@ -68,9 +74,12 @@ interface UserDao {
         UPDATE users
         SET syncStatus = 'FAILED'
         WHERE id = :userId
+        AND updatedAt = :updatedAt
+        AND syncStatus IN ('PENDING', 'FAILED')
     """)
     suspend fun markAsFailed(
-        userId: String
+        userId: String,
+        updatedAt: Long
     )
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nutricent.app.data.repositories.AuthRepository
+import com.nutricent.app.data.di.DatabaseModule
 import com.nutricent.app.data.workers.SyncScheduler
 import com.nutricent.app.util.Validators
 import io.github.jan.supabase.auth.status.SessionStatus
@@ -142,7 +143,27 @@ class LoginViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                authError = mapAuthError(e)
+                val existingUserId = authRepository.currentUserId()
+                val existingEmail = authRepository.currentUserEmail()
+
+                // Offline continuation is allowed only when Supabase already restored
+                // an authenticated session for the same email. This does NOT authenticate
+                // a new account or verify a password while offline.
+                val hasMatchingStoredSession =
+                    existingUserId != null &&
+                            existingEmail.equals(email.trim(), ignoreCase = true)
+
+                if (hasMatchingStoredSession && isNetworkError(e)) {
+                    android.util.Log.i(
+                        "NutriCentAuth",
+                        "Continuing offline with restored session userId=$existingUserId"
+                    )
+                    scheduleUserSync(context, existingUserId!!)
+                    resetFormState()
+                    onSuccess()
+                } else {
+                    authError = mapAuthError(e)
+                }
             } finally {
                 isLoading = false
             }
@@ -188,7 +209,33 @@ class LoginViewModel : ViewModel() {
                     "Supabase session ready; checking profile for userId=$userId"
                 )
 
-                val profileComplete = authRepository.hasCompleteProfile()
+                val profileComplete = try {
+                    authRepository.hasCompleteProfile()
+                } catch (remoteError: Exception) {
+                    // A restored Supabase session can still be used offline.
+                    // Resolve the profile from Room instead of blocking navigation
+                    // on a remote PostgREST request.
+                    android.util.Log.w(
+                        "NutriCentAuth",
+                        "Remote profile check unavailable; falling back to Room",
+                        remoteError
+                    )
+
+                    val localProfile = DatabaseModule
+                        .provideUserRepository(context.applicationContext)
+                        .getUserOnce(userId)
+
+                    localProfile != null &&
+                            localProfile.fullName.isNotBlank() &&
+                            localProfile.height > 0.0 &&
+                            localProfile.currentWeight > 0.0 &&
+                            localProfile.targetWeight > 0.0 &&
+                            localProfile.age > 0 &&
+                            localProfile.sex in listOf("male", "female") &&
+                            localProfile.activityLevel in
+                            listOf("sedentary", "light", "moderate", "active") &&
+                            localProfile.monthlyBudget > 0L
+                }
 
                 android.util.Log.d(
                     "NutriCentAuth",
@@ -236,6 +283,23 @@ class LoginViewModel : ViewModel() {
         emailWasFocused = false
         authError = null
         authMessage = null
+    }
+
+    private fun isNetworkError(exception: Exception): Boolean {
+        val message = generateSequence(exception as Throwable?) { it.cause }
+            .take(6)
+            .joinToString(" ") { "${it::class.simpleName}: ${it.message.orEmpty()}" }
+            .lowercase()
+
+        return listOf(
+            "unable to resolve host",
+            "failed to connect",
+            "timeout",
+            "network",
+            "no address associated with hostname",
+            "connection reset",
+            "socketexception"
+        ).any { it in message }
     }
 
     private fun mapAuthError(exception: Exception): String {

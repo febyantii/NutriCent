@@ -227,6 +227,8 @@ fun ProfileScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onComingSoon: () -> Unit = {},
     onLogoutSuccess: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val profile = profileViewModel.profile
@@ -340,13 +342,7 @@ fun ProfileScreen(
                 .padding(top = 12.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ProfileTopBar(
-                onNotificationClick = {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(ProfileCopy.NO_NOTIFICATIONS_MESSAGE)
-                    }
-                }
-            )
+            ProfileTopBar(onNotificationClick = onNavigateToNotifications, hasUnreadNotifications = hasUnreadNotifications)
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -581,7 +577,7 @@ private fun ProfileFontSizeCard() {
 }
 
 @Composable
-private fun ProfileTopBar(onNotificationClick: () -> Unit) {
+private fun ProfileTopBar(onNotificationClick: () -> Unit, hasUnreadNotifications: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -592,28 +588,10 @@ private fun ProfileTopBar(onNotificationClick: () -> Unit) {
             contentDescription = ProfileCopy.CD_LOGO,
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
-            modifier = Modifier
-                .height(55.dp)
-                .widthIn(max = 145.dp)
+            modifier = Modifier.height(55.dp).widthIn(max = 145.dp)
         )
-
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNotificationClick) {
-                Box {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = ProfileCopy.CD_NOTIFICATION,
-                        tint = MaterialTheme.colorScheme.nutriDarkGreen
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.homeNotificationRed)
-                            .align(Alignment.TopEnd)
-                    )
-                }
-            }
+            com.nutricent.app.ui.components.NotificationBell(hasUnread = hasUnreadNotifications, onClick = onNotificationClick)
             ThemeSettingsMenu()
         }
     }

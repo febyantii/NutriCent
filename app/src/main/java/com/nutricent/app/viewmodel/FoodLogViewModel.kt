@@ -14,6 +14,7 @@ import com.nutricent.app.data.di.DatabaseModule
 import com.nutricent.app.data.local.entities.UserEntity
 import com.nutricent.app.data.repositories.AuthRepository
 import com.nutricent.app.data.repositories.FoodRepository
+import com.nutricent.app.data.repositories.NotificationRepository
 import com.nutricent.app.data.repositories.UserRepository
 import com.nutricent.app.data.workers.SyncScheduler
 import com.nutricent.app.data.mappers.toEntity
@@ -41,6 +42,9 @@ class FoodLogViewModel(application: Application) : AndroidViewModel(application)
 
     private val userRepository: UserRepository =
         DatabaseModule.provideUserRepository(application)
+
+    private val notificationRepository: NotificationRepository =
+        DatabaseModule.provideNotificationRepository(application)
 
     private val authRepository = AuthRepository()
 
@@ -263,6 +267,7 @@ class FoodLogViewModel(application: Application) : AndroidViewModel(application)
                     // Pertahankan ID UI yang dipakai saat membuka Detail setelah Flow Room memancarkan data.
                     uiIdByEntityId[newEntityId] = newUiId
                     foodRepository.addFood(newEntity)
+                    notificationRepository.notifyFoodAdded(userId, newEntity.foodName)
                 }
 
                 errorMessage = null

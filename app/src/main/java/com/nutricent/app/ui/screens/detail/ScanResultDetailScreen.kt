@@ -76,10 +76,10 @@ fun ScanResultDetailScreen(
     val nutrition = uiState.nutritionResult
 
     var foodName by remember(nutrition) { mutableStateOf(nutrition?.foodName.orEmpty()) }
-    var caloriesText by remember(nutrition) { mutableStateOf(nutrition?.calories?.toString() ?: "0") }
-    var carbsText by remember(nutrition) { mutableStateOf(nutrition?.carbs?.toString() ?: "0") }
-    var proteinText by remember(nutrition) { mutableStateOf(nutrition?.protein?.toString() ?: "0") }
-    var fatText by remember(nutrition) { mutableStateOf(nutrition?.fat?.toString() ?: "0") }
+    var caloriesText by remember(nutrition) { mutableStateOf(nutrition?.calories?.toString().orEmpty()) }
+    var carbsText by remember(nutrition) { mutableStateOf(nutrition?.carbs?.toString().orEmpty()) }
+    var proteinText by remember(nutrition) { mutableStateOf(nutrition?.protein?.toString().orEmpty()) }
+    var fatText by remember(nutrition) { mutableStateOf(nutrition?.fat?.toString().orEmpty()) }
     var selectedMealType by remember { mutableStateOf(MealType.LUNCH) }
     var priceText by remember { mutableStateOf("") }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
@@ -186,10 +186,11 @@ fun ScanResultDetailScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (nutrition?.foodName.isNullOrBlank()) {
-                            "Server AI sedang sibuk atau offline. Silakan isi nama makanan dan estimasi nutrisi secara manual di bawah."
+                        text = if (nutrition == null) {
+                            uiState.analysisError
+                                ?: "Model AI sedang tidak aktif. Silakan isi informasi makanan secara manual atau coba kembali beberapa saat lagi."
                         } else {
-                            "Nilai kalori dan nutrisi di bawah merupakan hasil estimasi AI. Anda dapat mengeditnya sebelum menyimpan."
+                            "Informasi nutrisi merupakan hasil analisis AI dan dapat Anda periksa atau ubah sebelum disimpan."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -200,14 +201,15 @@ fun ScanResultDetailScreen(
             OutlinedTextField(
                 value = foodName,
                 onValueChange = { foodName = it },
-                label = { Text("Nama Makanan") },
+                label = { Text("Nama Hidangan") },
+                placeholder = { Text("Isi nama makanan yang ada di foto") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
             Text(
-                text = "Estimasi Nutrisi",
+                text = if (nutrition == null) "Informasi Nutrisi (Isi Manual)" else "Estimasi Nutrisi",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
@@ -385,7 +387,13 @@ fun ScanResultDetailScreen(
                         isHomemade = isHomemade
                     )
                 },
-                enabled = !uiState.isSaving && !uiState.saveSuccess && foodName.isNotBlank(),
+                enabled = !uiState.isSaving &&
+                        !uiState.saveSuccess &&
+                        foodName.isNotBlank() &&
+                        caloriesText.toIntOrNull() != null &&
+                        carbsText.toIntOrNull() != null &&
+                        proteinText.toIntOrNull() != null &&
+                        fatText.toIntOrNull() != null,
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.nutriButtonGreen,

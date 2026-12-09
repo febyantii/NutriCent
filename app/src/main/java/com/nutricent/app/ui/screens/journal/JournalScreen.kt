@@ -154,7 +154,9 @@ fun JournalScreen(
     onNavigateToScanner: () -> Unit,
     onNavigateToDetail: (Int) -> Unit,
     onNavigateToProfile: () -> Unit = {},
-    onNavigateToAnalytics: () -> Unit = {}
+    onNavigateToAnalytics: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -208,11 +210,8 @@ fun JournalScreen(
                 JournalHeader(
                     selectedDate = selectedDate,
                     onCalendarClick = { showMonthCalendarDialog = true },
-                    onNotificationClick = {
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Belum ada notifikasi baru")
-                        }
-                    }
+                    onNotificationClick = onNavigateToNotifications,
+                    hasUnreadNotifications = hasUnreadNotifications
                 )
             }
 
@@ -399,7 +398,8 @@ fun JournalScreen(
 private fun JournalHeader(
     selectedDate: LocalDate,
     onCalendarClick: () -> Unit = {},
-    onNotificationClick: () -> Unit = {}
+    onNotificationClick: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val monthYearLabel = remember(selectedDate) {
         val localeId = Locale.forLanguageTag("id-ID")
@@ -424,24 +424,10 @@ private fun JournalHeader(
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onNotificationClick) {
-                    Box {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = "Notifikasi",
-                            tint = MaterialTheme.colorScheme.journalDarkGreen
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.homeNotificationRed)
-                                .align(Alignment.TopEnd)
-                        )
-                    }
-                }
-
+                com.nutricent.app.ui.components.NotificationBell(
+                    hasUnread = hasUnreadNotifications,
+                    onClick = onNotificationClick
+                )
                 ThemeSettingsMenu()
             }
         }
@@ -1348,23 +1334,52 @@ private fun JournalFoodCard(
                         .clickable { onCardClick() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AsyncImage(
-                        model = food.imageUrl?.takeIf { it.isNotBlank() }?.let { image ->
-                            if (image.startsWith("http://") || image.startsWith("https://")) {
-                                image
-                            } else {
-                                File(image)
+                    val remoteImage = food.imageUrl?.takeIf { it.isNotBlank() }
+                    when {
+                        remoteImage != null -> {
+                            AsyncImage(
+                                model = if (remoteImage.startsWith("http://") || remoteImage.startsWith("https://")) {
+                                    remoteImage
+                                } else {
+                                    File(remoteImage)
+                                },
+                                contentDescription = food.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .background(MaterialTheme.colorScheme.journalMint)
+                            )
+                        }
+
+                        food.imageRes != R.drawable.ic_launcher_foreground -> {
+                            Image(
+                                painter = painterResource(id = food.imageRes),
+                                contentDescription = food.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(MaterialTheme.shapes.medium)
+                            )
+                        }
+
+                        else -> {
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.journalMint,
+                                modifier = Modifier.size(64.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = mealVectorIcon(food.mealType),
+                                        contentDescription = "Ikon ${displayMealName(food.mealType)}",
+                                        tint = MaterialTheme.colorScheme.journalDarkGreen,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
                             }
-                        } ?: food.imageRes,
-                        contentDescription = food.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.journalMint),
-                        error = painterResource(id = food.imageRes),
-                        fallback = painterResource(id = food.imageRes)
-                    )
+                        }
+                    }
 
                     Spacer(Modifier.width(12.dp))
 

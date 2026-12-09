@@ -42,8 +42,3 @@ data class UserProfile(
     val dailyCalorieTarget: Int,
     val dailyBudget: Int
 )
-
-data class DummyAccount(
-    val email: String,
-    val password: String
-)

@@ -86,7 +86,9 @@ fun AnalyticsScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToNotifications: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val state by analyticsViewModel.uiState.collectAsState()
 
@@ -96,7 +98,9 @@ fun AnalyticsScreen(
         onNavigateToHome = onNavigateToHome,
         onNavigateToJournal = onNavigateToJournal,
         onNavigateToScanner = onNavigateToScanner,
-        onNavigateToProfile = onNavigateToProfile
+        onNavigateToProfile = onNavigateToProfile,
+        onNavigateToNotifications = onNavigateToNotifications,
+        hasUnreadNotifications = hasUnreadNotifications
     )
 }
 
@@ -107,7 +111,9 @@ private fun AnalyticsScreenContent(
     onNavigateToHome: () -> Unit,
     onNavigateToJournal: () -> Unit,
     onNavigateToScanner: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
+    hasUnreadNotifications: Boolean
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -139,11 +145,8 @@ private fun AnalyticsScreenContent(
             modifier = Modifier.padding(padding),
             state = state,
             onPeriodSelected = onPeriodSelected,
-            onNotificationClick = {
-                scope.launch {
-                    snackbarHostState.showSnackbar("Belum ada notifikasi baru")
-                }
-            }
+            onNotificationClick = onNavigateToNotifications,
+            hasUnreadNotifications = hasUnreadNotifications
         )
     }
 }
@@ -153,7 +156,8 @@ private fun AnalyticsBody(
     modifier: Modifier = Modifier,
     state: AnalyticsUiState,
     onPeriodSelected: (AnalyticsPeriod) -> Unit,
-    onNotificationClick: () -> Unit = {}
+    onNotificationClick: () -> Unit = {},
+    hasUnreadNotifications: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -164,7 +168,7 @@ private fun AnalyticsBody(
             .padding(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        AnalyticsTopBar(onNotificationClick = onNotificationClick)
+        AnalyticsTopBar(onNotificationClick = onNotificationClick, hasUnreadNotifications = hasUnreadNotifications)
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
@@ -227,7 +231,7 @@ private fun AnalyticsBody(
 }
 
 @Composable
-private fun AnalyticsTopBar(onNotificationClick: () -> Unit) {
+private fun AnalyticsTopBar(onNotificationClick: () -> Unit, hasUnreadNotifications: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -239,27 +243,10 @@ private fun AnalyticsTopBar(onNotificationClick: () -> Unit) {
             contentDescription = "Logo NutriCent",
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
-            modifier = Modifier
-                .height(55.dp)
-                .widthIn(max = 145.dp)
+            modifier = Modifier.height(55.dp).widthIn(max = 145.dp)
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNotificationClick) {
-                Box {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Notifikasi",
-                        tint = scheme.nutriDarkGreen
-                    )
-                    Box(
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(scheme.homeNotificationRed)
-                            .align(Alignment.TopEnd)
-                    )
-                }
-            }
+            com.nutricent.app.ui.components.NotificationBell(hasUnread = hasUnreadNotifications, onClick = onNotificationClick)
             ThemeSettingsMenu()
         }
     }

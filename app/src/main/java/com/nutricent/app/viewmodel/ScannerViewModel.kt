@@ -4,13 +4,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import android.app.Application
 import androidx.lifecycle.viewModelScope
 
-import com.nutricent.app.data.local.AppDatabase
 import com.nutricent.app.data.local.entities.FoodLogEntity
 import com.nutricent.app.data.remote.GeminiFoodService
 import com.nutricent.app.data.repositories.AuthRepository
-import com.nutricent.app.data.repositories.FoodRepository
+import com.nutricent.app.data.repositories.ScannerRepository
+import com.nutricent.app.data.di.DatabaseModule
 import com.nutricent.app.data.workers.SyncScheduler
 
 import com.nutricent.app.model.MealType
@@ -41,9 +43,26 @@ data class ScannerUiState(
 )
 
 class ScannerViewModel(
+    private val scannerRepository: ScannerRepository,
     private val geminiFoodService: GeminiFoodService = GeminiFoodService(),
     private val authRepository: AuthRepository = AuthRepository()
 ) : ViewModel() {
+
+    class Factory(
+        private val application: Application
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(ScannerViewModel::class.java)) {
+                return ScannerViewModel(
+                    scannerRepository = DatabaseModule.provideScannerRepository(application),
+                    geminiFoodService = GeminiFoodService(),
+                    authRepository = AuthRepository()
+                ) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
+        }
+    }
 
     private val _uiState = MutableStateFlow(ScannerUiState())
     val uiState: StateFlow<ScannerUiState> = _uiState.asStateFlow()
@@ -181,12 +200,13 @@ class ScannerViewModel(
                         )
                     }
                 },
-                onFailure = { error ->
+                onFailure = { _ ->
                     _uiState.update {
                         it.copy(
                             isAnalyzing = false,
-                            analysisError = error.message
-                                ?: "Terjadi kesalahan saat menganalisis foto."
+                            nutritionResult = null,
+                            isAnalysisCompleted = true,
+                            analysisError = "Model AI sedang tidak aktif. Silakan isi informasi makanan secara manual atau coba kembali beberapa saat lagi."
                         )
                     }
                 }
@@ -260,9 +280,6 @@ class ScannerViewModel(
                 val appContext = context.applicationContext
 
                 withContext(Dispatchers.IO) {
-                    val database = AppDatabase.getDatabase(appContext)
-                    val foodRepository = FoodRepository(database.foodLogDao())
-
                     val epochMillis = date
                         .atStartOfDay(ZoneId.systemDefault())
                         .toInstant()
@@ -288,7 +305,7 @@ class ScannerViewModel(
                         isDeleted = false
                     )
 
-                    foodRepository.addFood(entity)
+                    scannerRepository.saveScannedFood(entity)
                 }
 
                 SyncScheduler.scheduleOneTimeSync(

@@ -42,16 +42,22 @@ class UserRepository(
         userDao.markAsSynced(userId, updatedAt)
     }
 
-    suspend fun markAsFailed(userId: String) {
-        userDao.markAsFailed(userId)
+    suspend fun markAsFailed(userId: String, updatedAt: Long) {
+        userDao.markAsFailed(userId, updatedAt)
     }
 
+    /**
+     * Do not overwrite profile edits that are waiting to be uploaded.
+     * If both copies are synced, the newer updatedAt value wins.
+     */
     suspend fun applyRemoteUser(user: UserEntity) {
         val local = userDao.getUserOnce(user.id)
 
         when {
             local == null -> userDao.insertUserIfNotExists(user)
-            local.syncStatus == "SYNCED" -> userDao.updateUser(user)
+            local.syncStatus != "SYNCED" -> Unit
+            user.updatedAt > local.updatedAt ->
+                userDao.updateUser(user.copy(syncStatus = "SYNCED"))
             else -> Unit
         }
     }

@@ -66,16 +66,24 @@ class FoodRepository(
         foodLogDao.markAsSynced(id, userId, updatedAt)
     }
 
-    suspend fun markAsFailed(id: String, userId: String) {
-        foodLogDao.markAsFailed(id, userId)
+    suspend fun markAsFailed(id: String, userId: String, updatedAt: Long) {
+        foodLogDao.markAsFailed(id, userId, updatedAt)
     }
 
+    /**
+     * Conflict policy:
+     * - New remote row: insert once (UUID is the stable identity).
+     * - Local PENDING/FAILED row: keep local; it has unsynced user changes.
+     * - Both sides synced: accept remote only when its updatedAt is newer.
+     */
     suspend fun applyRemoteFood(food: FoodLogEntity) {
         val local = foodLogDao.getFoodLogForSync(food.id, food.userId)
 
         when {
             local == null -> foodLogDao.insertFoodLogIfNotExists(food)
-            local.syncStatus == "SYNCED" -> foodLogDao.updateFoodLog(food)
+            local.syncStatus != "SYNCED" -> Unit
+            food.updatedAt > local.updatedAt ->
+                foodLogDao.updateFoodLog(food.copy(syncStatus = "SYNCED"))
             else -> Unit
         }
     }

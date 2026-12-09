@@ -1,14 +1,14 @@
-
 package com.nutricent.app.data.di
 
 import android.content.Context
 
 import com.nutricent.app.data.local.AppDatabase
-
 import com.nutricent.app.data.repositories.FoodRepository
+import com.nutricent.app.data.repositories.NotificationRepository
 import com.nutricent.app.data.repositories.UserRepository
 import com.nutricent.app.data.repositories.WeightRepository
 import com.nutricent.app.data.repositories.SyncRepository
+import com.nutricent.app.data.repositories.ScannerRepository
 
 import com.nutricent.app.data.remote.SupabaseClientProvider
 import com.nutricent.app.data.remote.SupabaseFoodService
@@ -33,6 +33,14 @@ object DatabaseModule {
         }
     }
 
+    /**
+     * Exposes the same singleton Room database to SyncStatusViewModel.
+     * This does not create a second database instance.
+     */
+    fun provideDatabaseForSyncStatus(context: Context): AppDatabase {
+        return provideDatabase(context)
+    }
+
     fun provideFoodRepository(context: Context): FoodRepository {
         val db = provideDatabase(context)
         return FoodRepository(db.foodLogDao())
@@ -43,17 +51,26 @@ object DatabaseModule {
         return UserRepository(db.userDao())
     }
 
+    fun provideNotificationRepository(context: Context): NotificationRepository {
+        val db = provideDatabase(context)
+        return NotificationRepository(db.notificationDao())
+    }
+
     fun provideWeightRepository(context: Context): WeightRepository {
         val db = provideDatabase(context)
         return WeightRepository(db.weightLogDao())
     }
 
-    fun provideSyncRepository(context: Context): SyncRepository {
+    fun provideScannerRepository(context: Context): ScannerRepository {
+        return ScannerRepository(
+            foodRepository = provideFoodRepository(context),
+            notificationRepository = provideNotificationRepository(context)
+        )
+    }
 
-        // Ambil Supabase Client
+    fun provideSyncRepository(context: Context): SyncRepository {
         val supabaseClient = SupabaseClientProvider.client
 
-        // Buat Storage Service
         val storageService = SupabaseStorageService(
             storage = supabaseClient.storage
         )
@@ -62,11 +79,9 @@ object DatabaseModule {
             foodRepository = provideFoodRepository(context),
             userRepository = provideUserRepository(context),
             weightRepository = provideWeightRepository(context),
-
             foodService = SupabaseFoodService(),
             userService = SupabaseUserService(),
             weightService = SupabaseWeightService(),
-
             storageService = storageService
         )
     }
