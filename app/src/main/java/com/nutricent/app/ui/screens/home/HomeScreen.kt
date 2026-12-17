@@ -29,14 +29,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Eco
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -60,14 +58,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import coil.compose.AsyncImage
-import java.io.File
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.nutricent.app.R
 import com.nutricent.app.model.MealType
 import com.nutricent.app.ui.components.AppBottomBar
@@ -82,7 +79,6 @@ import com.nutricent.app.ui.theme.dinnerBorder
 import com.nutricent.app.ui.theme.dinnerChip
 import com.nutricent.app.ui.theme.homeGreenSoft
 import com.nutricent.app.ui.theme.homeGreenTrack
-import com.nutricent.app.ui.theme.homeNotificationRed
 import com.nutricent.app.ui.theme.homeRecommendationYellow
 import com.nutricent.app.ui.theme.homeTextSecondary
 import com.nutricent.app.ui.theme.lunchBackground
@@ -100,8 +96,9 @@ import com.nutricent.app.viewmodel.HomeViewModel
 import com.nutricent.app.viewmodel.MealSummary
 import com.nutricent.app.viewmodel.SyncStatusUiState
 import com.nutricent.app.viewmodel.SyncStatusViewModel
-import kotlinx.coroutines.launch
+import java.io.File
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -387,17 +384,30 @@ private fun InfoCard(message: String) {
 @Composable
 private fun KaloriCard(consumed: Int, target: Int?, remaining: Int?, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val progress = if (target != null && target > 0) (consumed.toFloat() / target).coerceIn(0f, 1f) else 0f
-    val percent = if (target != null && target > 0) consumed * 100 / target else null
+    val hasTarget = target != null && target > 0
+    val rawProgress = if (hasTarget) consumed.toFloat() / target!! else 0f
+    val percent = if (hasTarget) consumed * 100 / target!! else null
 
     SoftCard(onClick = onClick) {
         CardHeader("Kalori") {
-            Icon(Icons.Default.Eco, null, tint = scheme.nutriButtonGreen, modifier = Modifier.size(14.dp))
+            Icon(
+                Icons.Default.Eco,
+                null,
+                tint = scheme.nutriButtonGreen,
+                modifier = Modifier.size(14.dp)
+            )
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgress(progress, 88.dp, 10.dp, scheme.homeGreenTrack, scheme.nutriButtonGreen)
+                CircularProgress(
+                    progress = rawProgress,
+                    size = 88.dp,
+                    stroke = 10.dp,
+                    trackColor = scheme.homeGreenTrack,
+                    color = scheme.nutriButtonGreen,
+                    overloadColor = scheme.error
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (percent != null) "$percent% terpenuhi" else "Target belum diatur",
@@ -439,16 +449,37 @@ private fun KaloriCard(consumed: Int, target: Int?, remaining: Int?, onClick: ()
 }
 
 @Composable
-private fun CircularProgress(progress: Float, size: Dp, stroke: Dp, trackColor: Color, color: Color) {
+private fun CircularProgress(
+    progress: Float,
+    size: Dp,
+    stroke: Dp,
+    trackColor: Color,
+    color: Color,
+    overloadColor: Color
+) {
     Canvas(Modifier.size(size)) {
         val strokePx = stroke.toPx()
         val arcSize = Size(this.size.width - strokePx, this.size.height - strokePx)
         val topLeft = Offset(strokePx / 2, strokePx / 2)
+
+        // Track dasar
         drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = Stroke(strokePx))
+
+        // Progress normal (maksimal 100%)
+        val baseProgress = progress.coerceIn(0f, 1f)
         drawArc(
-            color, -90f, 360f * progress, false, topLeft, arcSize,
+            color, -90f, 360f * baseProgress, false, topLeft, arcSize,
             style = Stroke(strokePx, cap = StrokeCap.Round)
         )
+
+        // Jika overload (> 100%), gambar lapisan merah sebesar kelebihannya
+        if (progress > 1f) {
+            val overloadSweep = 360f * (progress - 1f).coerceIn(0f, 1f)
+            drawArc(
+                overloadColor, -90f, overloadSweep, false, topLeft, arcSize,
+                style = Stroke(strokePx, cap = StrokeCap.Round)
+            )
+        }
     }
 }
 
