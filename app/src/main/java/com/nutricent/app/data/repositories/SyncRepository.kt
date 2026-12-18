@@ -1,8 +1,8 @@
-
 package com.nutricent.app.data.repositories
 
 import android.util.Log
 
+import com.nutricent.app.data.remote.MissingFoodImageException
 import com.nutricent.app.data.remote.SupabaseFoodService
 import com.nutricent.app.data.remote.SupabaseUserService
 import com.nutricent.app.data.remote.SupabaseWeightService
@@ -21,13 +21,6 @@ class SyncRepository(
     private val storageService: SupabaseStorageService
 ) {
 
-    /**
-     * PUSH SYNC
-     * Room -> Supabase
-     *
-     * PULL SYNC
-     * Supabase -> Room
-     */
     suspend fun syncAll(userId: String): SyncResult {
         Log.i(TAG, "SYNC_STARTED userId=$userId")
 
@@ -35,10 +28,8 @@ class SyncRepository(
         var weightSynced = 0
         var profileSynced = false
         var failed = 0
-
-        // =====================================
-        // 1. PUSH FOOD LOGS + UPLOAD FOOD IMAGE
-        // =====================================
+        var retryableFailures = 0
+        var missingImages = 0
 
         val pendingFoods = foodRepository.getPendingSync(userId)
         Log.i(TAG, "PENDING_FOOD userId=$userId count=${pendingFoods.size}")
@@ -48,30 +39,38 @@ class SyncRepository(
             try {
                 var imageUrl = food.imageUrl
 
-                // Upload hanya jika masih berupa path lokal
                 if (!imageUrl.isNullOrBlank() &&
                     !imageUrl.startsWith("http://") &&
                     !imageUrl.startsWith("https://")
                 ) {
-                    val uploadedUrl = storageService.uploadFoodImage(
-                        userId = userId,
-                        foodId = food.id,
-                        localPath = imageUrl
-                    )
+                    try {
+                        val uploadedUrl = storageService.uploadFoodImage(
+                            userId = userId,
+                            foodId = food.id,
+                            localPath = imageUrl
+                        )
 
-                    if (!uploadedUrl.isNullOrBlank()) {
-                        imageUrl = uploadedUrl
+                        if (!uploadedUrl.isNullOrBlank()) {
+                            imageUrl = uploadedUrl
 
-                        // Update URL foto di Room
+                            foodRepository.updateFoodImageUrl(
+                                id = food.id,
+                                userId = userId,
+                                imageUrl = uploadedUrl
+                            )
+                        }
+                    } catch (e: MissingFoodImageException) {
+                        missingImages++
+                        Log.w(TAG, "FOOD_IMAGE_MISSING id=${food.id} path=$imageUrl", e)
+                        imageUrl = null
                         foodRepository.updateFoodImageUrl(
                             id = food.id,
                             userId = userId,
-                            imageUrl = uploadedUrl
+                            imageUrl = ""
                         )
                     }
                 }
 
-                // Kirim food log ke Supabase
                 foodService.upsertFood(
                     food.copy(
                         imageUrl = imageUrl
@@ -96,13 +95,10 @@ class SyncRepository(
                     updatedAt = food.updatedAt
                 )
                 failed++
+                retryableFailures++
                 Log.e(TAG, "FOOD_PUSH_FAILED id=${food.id} userId=$userId error=${e.message}", e)
             }
         }
-
-        // =====================================
-        // 2. PUSH WEIGHT LOGS
-        // =====================================
 
         val pendingWeights = weightRepository.getPendingSync(userId)
         Log.i(TAG, "PENDING_WEIGHT userId=$userId count=${pendingWeights.size}")
@@ -132,13 +128,10 @@ class SyncRepository(
                     updatedAt = weight.updatedAt
                 )
                 failed++
+                retryableFailures++
                 Log.e(TAG, "WEIGHT_PUSH_FAILED id=${weight.id} userId=$userId error=${e.message}", e)
             }
         }
-
-        // =====================================
-        // 3. PUSH USER PROFILE
-        // =====================================
 
         val pendingUsers = userRepository.getPendingSync()
             .filter { it.id == userId }
@@ -166,14 +159,10 @@ class SyncRepository(
             } catch (e: Exception) {
                 userRepository.markAsFailed(user.id, user.updatedAt)
                 failed++
+                retryableFailures++
                 Log.e(TAG, "PROFILE_PUSH_FAILED id=${user.id} userId=$userId error=${e.message}", e)
             }
         }
-
-        // =====================================
-        // 4. PULL SYNC
-        // Supabase -> Room
-        // =====================================
 
         try {
             Log.i(TAG, "PULL_STARTED userId=$userId")
@@ -184,35 +173,30 @@ class SyncRepository(
             throw e
         } catch (e: Exception) {
             failed++
+            retryableFailures++
             Log.e(TAG, "PULL_FAILED userId=$userId error=${e.message}", e)
         }
-
-        // =====================================
-        // 5. RETURN SYNC RESULT
-        // =====================================
 
         Log.i(
             TAG,
             "SYNC_FINISHED userId=$userId foodSynced=$foodSynced " +
-                    "weightSynced=$weightSynced profileSynced=$profileSynced failed=$failed"
+                    "weightSynced=$weightSynced profileSynced=$profileSynced " +
+                    "failed=$failed retryableFailures=$retryableFailures missingImages=$missingImages"
         )
 
         return SyncResult(
             foodSynced = foodSynced,
             weightSynced = weightSynced,
             profileSynced = profileSynced,
-            failed = failed
+            failed = failed,
+            retryableFailures = retryableFailures,
+            missingImages = missingImages
         )
     }
 
-    /**
-     * Mengambil data dari Supabase
-     * kemudian menyimpannya ke Room.
-     */
     suspend fun pullAll(userId: String) {
         Log.d(TAG, "PULL_FOOD_STARTED userId=$userId")
 
-        // Pull Food Logs
         val remoteFoods = foodService.getFoodLogs(userId)
 
         Log.i(TAG, "PULL_FOOD_RECEIVED userId=$userId count=${remoteFoods.size}")
@@ -222,7 +206,6 @@ class SyncRepository(
             )
         }
 
-        // Pull Weight Logs
         val remoteWeights = weightService.getWeightLogs(userId)
         Log.i(TAG, "PULL_WEIGHT_RECEIVED userId=$userId count=${remoteWeights.size}")
 
@@ -232,7 +215,6 @@ class SyncRepository(
             )
         }
 
-        // Pull User Profile
         val remoteProfile = userService.getProfile(userId)
         Log.i(TAG, "PULL_PROFILE_RECEIVED userId=$userId exists=${remoteProfile != null}")
 

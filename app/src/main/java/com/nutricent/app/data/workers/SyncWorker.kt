@@ -1,4 +1,3 @@
-
 package com.nutricent.app.data.workers
 
 import android.content.Context
@@ -42,12 +41,19 @@ class SyncWorker(
                         "foodSynced=${result.foodSynced} " +
                         "weightSynced=${result.weightSynced} " +
                         "profileSynced=${result.profileSynced} " +
-                        "failed=${result.failed}"
+                        "failed=${result.failed} " +
+                        "retryableFailures=${result.retryableFailures} " +
+                        "missingImages=${result.missingImages}"
             )
 
-            if (result.failed > 0) {
-                Log.w(TAG, "WORKER_RETRY_REQUESTED failed=${result.failed}")
-                Result.retry()
+            if (result.retryableFailures > 0) {
+                if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                    Log.w(TAG, "WORKER_RETRY_REQUESTED failed=${result.retryableFailures} attempt=$runAttemptCount")
+                    Result.retry()
+                } else {
+                    Log.e(TAG, "WORKER_MAX_RETRY_REACHED failed=${result.retryableFailures} attempt=$runAttemptCount")
+                    Result.failure()
+                }
             } else {
                 Log.i(TAG, "WORKER_SUCCESS userId=$userId")
                 Result.success()
@@ -62,12 +68,17 @@ class SyncWorker(
                 "WORKER_EXCEPTION userId=$userId message=${e.message}",
                 e
             )
-            Result.retry()
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                Result.retry()
+            } else {
+                Result.failure()
+            }
         }
     }
 
     companion object {
         const val KEY_USER_ID = "user_id"
+        const val MAX_RETRY_ATTEMPTS = 3
         private const val TAG = "NutriCentSync"
     }
 }

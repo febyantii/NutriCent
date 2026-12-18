@@ -1,8 +1,9 @@
-
 package com.nutricent.app.data.remote
 
 import io.github.jan.supabase.storage.Storage
 import java.io.File
+
+class MissingFoodImageException(message: String) : IllegalStateException(message)
 
 class SupabaseStorageService(
     private val storage: Storage
@@ -18,7 +19,6 @@ class SupabaseStorageService(
 
         if (localPath.isBlank()) return null
 
-        // Jika sudah berupa URL Supabase, tidak perlu upload ulang
         if (localPath.startsWith("http://") ||
             localPath.startsWith("https://")
         ) {
@@ -27,8 +27,8 @@ class SupabaseStorageService(
 
         val file = File(localPath)
 
-        if (!file.exists()) {
-            throw IllegalStateException(
+        if (!file.exists() || !file.canRead()) {
+            throw MissingFoodImageException(
                 "File foto tidak ditemukan: $localPath"
             )
         }

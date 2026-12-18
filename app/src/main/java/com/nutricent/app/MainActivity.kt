@@ -7,9 +7,14 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.nutricent.app.data.remote.SupabaseClientProvider
 import com.nutricent.app.navigation.AppNavHost
+import com.nutricent.app.ui.screens.SplashScreen
 import com.nutricent.app.ui.theme.NutriCentTheme
 import io.github.jan.supabase.auth.handleDeeplinks
 import kotlinx.coroutines.launch
@@ -22,11 +27,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NutriCentTheme {
-                AppNavHost()
+                var showSplash by remember { mutableStateOf(true) }
+
+                if (showSplash) {
+                    SplashScreen(
+                        onFinished = { showSplash = false }
+                    )
+                } else {
+                    AppNavHost()
+                }
             }
         }
 
-        // Handle callback when Android creates the Activity from the OAuth redirect.
         handleAuthDeeplink(intent)
     }
 
@@ -34,7 +46,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
 
-        // launchMode=singleTop delivers the OAuth redirect to this existing Activity.
         handleAuthDeeplink(intent)
     }
 
@@ -48,7 +59,6 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        // Never log the full URI: OAuth callback URLs may contain tokens.
         Log.d(TAG, "OAuth callback received; redirect scheme and host matched")
 
         lifecycleScope.launch {
